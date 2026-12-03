@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=163118" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=164531" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -9373,11 +9373,11 @@ body[data-dpt-noedit] .go-note-in, body[data-dpt-noedit] .note-input {
   var PCSV = [];
   function pCsv() {
     var SW = { over: "หมดอายุแล้ว", crit: "อีก ≤30 วันจะหมดอายุ", due: "ถึงรอบต่ออายุ (เหลือ >30 วัน)", soon: "อีก ≤30 วันถึงรอบ", ok: "ยังไม่ถึงรอบ" }, li = RF.rl === "" ? null : +RF.rl, m = OM();
-    var out = [["Code", "สาขา", "จังหวัด", "สำนักงานสรรพสามิตพื้นที่", "ใบอนุญาต", "สถานะ", "วันหมดอายุ", "เหลือ/เลย (วัน)", "ยื่นต่อได้ตั้งแต่"]];
+    var out = [["Code", "สาขา", "จังหวัด", "หน่วยงานท้องถิ่น", "สำนักงานสรรพสามิตพื้นที่", "ใบอนุญาต", "สถานะ", "วันหมดอายุ", "เหลือ/เลย (วัน)", "ยื่นต่อได้ตั้งแต่"]];
     PCSV.forEach(function (x) { OLIC.forEach(function (l, i) {
       var v = x.r.lic[l[0]], s = x.st[i]; if (!v.exp || (li != null && i !== li)) return;
       if (RF.rf === "any" && !/^(over|crit|due|soon)$/.test(s)) return; if (RF.rf && RF.rf !== "any" && s !== RF.rf) return;
-      out.push([x.r.code, x.r.name, x.r.prov || "", x.r.excise || "", PLAB[l[0]], SW[s] || s, fmtIso(v.exp), v.left < 0 ? "เลย " + (-v.left) : "เหลือ " + v.left, m.lead[l[0]] != null ? fmtIso(addDays(v.exp, -m.lead[l[0]])) : ""]);
+      out.push([x.r.code, x.r.name, x.r.prov || "", x.r.org || "", x.r.excise || "", PLAB[l[0]], SW[s] || s, fmtIso(v.exp), v.left < 0 ? "เลย " + (-v.left) : "เหลือ " + v.left, m.lead[l[0]] != null ? fmtIso(addDays(v.exp, -m.lead[l[0]])) : ""]);
     }); });
     var csv = "﻿" + out.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = "ต่ออายุใบอนุญาต_" + todayIso() + ".csv"; a.click();
