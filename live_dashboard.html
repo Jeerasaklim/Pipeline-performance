@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=201812" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=163118" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -8465,7 +8465,7 @@ body[data-dpt-noedit] .go-note-in, body[data-dpt-noedit] .note-input {
     ".rgp-leg .rgp-rn-over{background:#fdecec;color:#b91c1c}.rgp-leg .rgp-rn-due{background:#fef9e1;color:#a16207}.rgp-leg .rgp-rn-crit{background:#fdecec;color:#b91c1c}.rgp-leg .rgp-rn-soon{background:#f1f4f8;color:#475569}.rgp-leg .rgp-rn-ok{background:#f1f4f8;color:#4c586b}.rgp-leg .rgp-rn-prog{background:#fffbeb;color:#92400e}",
     "@media (max-width:820px){.rgp-bar{width:60px}}",
     "#rg-drawer textarea.rg-in{width:100%;min-width:260px;box-sizing:border-box;font:inherit;font-size:12.5px;padding:4px 6px;border:1px solid var(--border2,#cbd5e1);border-radius:7px;resize:vertical}#rg-drawer select.rg-in{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid var(--border2,#cbd5e1);border-radius:7px}",
-    "#rg-drawer input.rg-in.rg-exc-in{width:100%;min-width:320px;box-sizing:border-box}#rg-drawer .rg-tw[data-f=excise]{display:block;width:100%}",   /* 13 พ.ย. (จี "อ่านไม่ออก ช่องสั้นไป") */
+    "#rg-drawer input.rg-in.rg-exc-in{width:100%;min-width:320px;box-sizing:border-box}#rg-drawer .rg-tw[data-f=excise],#rg-drawer .rg-tw[data-f=org]{display:block;width:100%}",   /* 13 พ.ย. (จี "อ่านไม่ออก ช่องสั้นไป") */
     /* 24 พ.ย. บิลน้ำ-ไฟ-ขยะ ร้านเปิดแล้ว: ฿ = มียอดยังไม่ระบุสถานะ (โทนเดียวกับ ✓ แต่จาง) · เดือนที่เลือกมีเส้นใต้หัว */
     "#tab-registration .rg-s-amt{color:var(--rg-ok);opacity:.75}#tab-registration th.rg-ucur{box-shadow:inset 0 -3px 0 var(--blue,#2563eb)}#tab-registration tr.rg-urow{cursor:pointer}#tab-registration tr.rg-urow:hover td:not(.rg-c){background:#eef2ff}#tab-registration td.rg-ucell{min-width:64px}#tab-registration .rgp-flt select{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid var(--border2,#cbd5e1);border-radius:8px;background:var(--surface,#fff)}",
     /* 26 พ.ย. เฟส ② บัญชีกรอกบิล: ช่องพิมพ์ยอดในตาราง (เหลือง = แก้ยังไม่บันทึก · ม่วง = กำลังบันทึก · เขียว = บันทึกแล้ว · แดง = ไม่สำเร็จ) */
@@ -8657,6 +8657,7 @@ body[data-dpt-noedit] .go-note-in, body[data-dpt-noedit] .note-input {
     }).join("") +
       (hasPP ? "<tr><td>ภ.พ.20</td><td>" + (ed ? pp20In(lic.pp20) : txt(lic.pp20)) + "</td></tr>" : "") +
       (fks.length ? "<tr><td>ค่าปรับเอกสารทะเบียน</td><td>" + (ed ? fineIn(lic.fine) : money(lic.fine)) + "</td></tr>" : "") +
+      (fks.length ? "<tr><td>หน่วยงานท้องถิ่น</td><td>" + (ed ? orgIn(lic.org) : txt(lic.org)) + "</td></tr>" : "") +   // 3 ธ.ค.: คอลัมน์ I
       (hasLq ? "<tr><td>สำนักงานสรรพสามิตพื้นที่</td><td>" + (ed ? exciseIn(lic.excise) : txt(lic.excise)) + "</td></tr>" : "") +
       "<tr><td>หมายเหตุสาขา</td><td>" + (ed ? noteIn("lic", lic.note, 500) : txt(lic.note)) + "</td></tr>";
     return hd + '<div class="rg-dsub">ชีตทะเบียน แท็บ ใบอนุญาต · แถว ' + esc(r.tcode) + " " + esc(lic.name || "") + (fks.length ? " · กรอกวันหมดอายุ หรือเลือกสถานะ" : (hasPP ? " · เลือกสถานะ ภ.พ.20" : "")) + "</div>" +
@@ -9182,7 +9183,7 @@ body[data-dpt-noedit] .go-note-in, body[data-dpt-noedit] .note-input {
       LIC_STATUS.map(function (o) { return '<option value="' + esc(o) + '"' + (o === st ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>" +
       (other ? '<div class="rg-d">ค่าในชีตตอนนี้: ' + esc(raw) + " (ไม่ใช่วันที่/สถานะในรายการ — แก้ได้โดยกรอกใหม่)</div>" : "") + "</span>";
   }
-  function twVal(w) { var sl = w.querySelector(".rg-ls"); if (sl) return sl.value || w.querySelector(".rg-ld").value; var v = w.querySelector(".rg-in").value, f = w.getAttribute("data-f"); return (f === "note" || f === "excise") ? v.trim() : (f === "fine" ? v.replace(/[,\s]/g, "") : v); }
+  function twVal(w) { var sl = w.querySelector(".rg-ls"); if (sl) return sl.value || w.querySelector(".rg-ld").value; var v = w.querySelector(".rg-in").value, f = w.getAttribute("data-f"); return (f === "note" || f === "excise" || f === "org") ? v.trim() : (f === "fine" ? v.replace(/[,\s]/g, "") : v); }
   function licRows(r, edit, noteOn) {
     return OLIC.map(function (l) {
       var x = r.lic[l[0]], ci = CMPI[x.cmp.k] || CMPI.none;
@@ -10054,6 +10055,13 @@ body[data-dpt-noedit] .go-note-in, body[data-dpt-noedit] .note-input {
     return '<span class="rg-tw" data-k="lic" data-s="reg" data-f="excise" data-p="" data-orig="' + esc(raw) + '"><input type="text" class="rg-in rg-exc-in" list="rg-exc-dl" maxlength="150" placeholder="พิมพ์หรือเลือก เช่น สำนักงานสรรพสามิตพื้นที่นครปฐม 1" value="' + esc(raw) + '">' +
       '<datalist id="rg-exc-dl">' + exciseList().map(function (x) { return '<option value="' + esc(x) + '">'; }).join("") + "</datalist></span>";
   }
+  // 3 ธ.ค. (จี "อยากเพิ่มช่องหน่วยงานท้องถิ่น"): คอลัมน์ I แท็บใบอนุญาต · พิมพ์ได้ + เลือกจากชื่อที่มีในชีตแล้ว (แบบเดียวกับสรรพสามิต)
+  function orgList() { var o = {}; ((OPEN.d && OPEN.d.lic) || []).forEach(function (a) { var x = String(a.org || "").trim(); if (x) o[x] = 1; }); return Object.keys(o).sort(); }
+  function orgIn(raw) {
+    raw = String(raw || "").trim();
+    return '<span class="rg-tw" data-k="lic" data-s="reg" data-f="org" data-p="" data-orig="' + esc(raw) + '"><input type="text" class="rg-in rg-exc-in" list="rg-org-dl" maxlength="150" placeholder="พิมพ์หรือเลือก เช่น องค์การบริหารส่วนตำบล… / เทศบาลตำบล…" value="' + esc(raw) + '">' +
+      '<datalist id="rg-org-dl">' + orgList().map(function (x) { return '<option value="' + esc(x) + '">'; }).join("") + "</datalist></span>";
+  }
   function pp20In(raw) {
     raw = String(raw || "").trim(); var o = [""].concat(PP20); if (raw && o.indexOf(raw) < 0) o.push(raw);
     return '<span class="rg-tw" data-k="lic" data-s="reg" data-f="pp20" data-p="" data-orig="' + esc(raw) + '"><select class="rg-in">' + o.map(function (x) { return '<option value="' + esc(x) + '"' + (x === raw ? " selected" : "") + ">" + (x ? esc(x) : "— ว่าง —") + (x && PP20.indexOf(x) < 0 ? " (ค่าเดิม · ไม่อยู่ในรายการ)" : "") + "</option>"; }).join("") + "</select></span>";
@@ -10137,7 +10145,7 @@ body[data-dpt-noedit] .go-note-in, body[data-dpt-noedit] .note-input {
       (r.inReg ? "" : '<br><span class="rg-badt">ร้านนี้ไม่อยู่ในชีตทะเบียน (มีแต่ในไฟล์บัญชี)</span>') + "</div>" +
       (ONLY === "none" ? '<div class="section-label">📝 หมายเหตุสาขา</div>' + (r.inReg ? kv([licNoteRow(licEdit, r.note)]) + (licEdit ? '<div style="margin:6px 0 12px"><button type="button" id="rg-tsave-lic3" class="au-save">💾 บันทึกหมายเหตุ</button></div>' : "") : '<div class="rg-dsub rg-badt">ร้านนี้ไม่อยู่ในชีตทะเบียน — ยังใส่หมายเหตุไม่ได้</div>') : "") +
       (S.lic ? '<div class="section-label">📄 ใบอนุญาต · ทะเบียน × บัญชี × Oper</div><div class="table-wrap"><table class="data-table rg-dt"><thead>' + LIC_TH2 + "</thead><tbody>" + licRows(r, licEdit, true) + "</tbody></table></div>" +
-        kv([["สำนักงานสรรพสามิตพื้นที่ <span class=\"rg-d\">(ใช้จัดกลุ่มต่ออายุสุรา/ยาสูบ)</span>", licEdit ? exciseIn(r.excise) : txt(r.excise)], ["ค่าปรับเอกสารทะเบียน", licEdit ? fineIn(r.fine) : money(r.fine)], licNoteRow(licEdit, r.note)]) +
+        kv([["หน่วยงานท้องถิ่น <span class=\"rg-d\">(ชีตทะเบียน แท็บใบอนุญาต คอลัมน์ I)</span>", licEdit ? orgIn(r.org) : txt(r.org)], ["สำนักงานสรรพสามิตพื้นที่ <span class=\"rg-d\">(ใช้จัดกลุ่มต่ออายุสุรา/ยาสูบ)</span>", licEdit ? exciseIn(r.excise) : txt(r.excise)], ["ค่าปรับเอกสารทะเบียน", licEdit ? fineIn(r.fine) : money(r.fine)], licNoteRow(licEdit, r.note)]) +
         (licEdit ? '<div style="margin:6px 0 12px"><button type="button" id="rg-tsave-lic" class="au-save">💾 บันทึกใบอนุญาต</button> <span class="rg-dsub">บันทึกลงชีตทะเบียน แท็บ ใบอนุญาต (วันหมดอายุ หรือ สถานะ)</span></div>' : "") : "") +
       (S.house ? '<div class="section-label">🏠 ภ.พ.20</div>' + kv([["ภ.พ.20", (!r.inReg ? '<span class="rg-muted">ไม่อยู่ในชีตทะเบียน</span>' : (licEdit ? pp20In(r.pp20) : txt(r.pp20))) + tNote(r.code, "pp20")]].concat(S.lic || !r.inReg ? [] : [licNoteRow(licEdit, r.note)])) +
         (licEdit ? '<div style="margin:6px 0 12px"><button type="button" id="rg-tsave-lic2" class="au-save">💾 บันทึก ภ.พ.20 / หมายเหตุ</button> <span class="rg-dsub">ชีตทะเบียน แท็บ ใบอนุญาต</span></div>' : "") : "") +
