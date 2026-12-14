@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=164531" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=150911" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -4203,7 +4203,7 @@ setTimeout(applyBoard,300);
         store: notEpoch(cell(cr, AC_STORE)),
         open_date_raw: OPEN_OK,                       // construction col137 only (openOk check)
         open_date: OPEN_OK || (rd ? fmtDMY4(rd) : ""), // OPEN_PLAN: col137 or registry fallback (D-25) — %d-%b-%Y (m4)
-        _openable: (ACT === "Active" || HIDE === "Hide") && !openUnconfirmed(code, slaSt),   // raw flag (build_after open_ok) · 2 ต.ค.: SLA ยังไม่เปิด = ไม่นับ
+        _openable: (ACT === "Active" || HIDE === "Hide"),   // 14 ธ.ค. (จี "ทำเลย"): วันปักผ่าน+Active = เปิดแล้ว ไม่รอ SLA (เลิกกติกา 2 ต.ค.) ·   // raw flag (build_after open_ok) · 2 ต.ค.: SLA ยังไม่เปิด = ไม่นับ
         act: ACT ? ACT : (HIDE === "Hide" ? "Hide" : ""),   // Python display collapse (base["act"])
         owner: regNf.owner[code] || "",
       };
@@ -4219,7 +4219,7 @@ setTimeout(applyBoard,300);
       const oop = notEpoch(cell(orow, AC_OPEN));
       const ood = afPdate(oop);
       const oact = cell(orow, AC_ACT), ohide = cell(orow, AC_HIDE);
-      if (!((oact === "Active" || ohide === "Hide") && ood && ood <= today) || openUnconfirmed(oc, slaSt)) continue;
+      if (!((oact === "Active" || ohide === "Hide") && ood && ood <= today)) continue;   // 14 ธ.ค.: ไม่รอ SLA
       const os2 = o1.got.has(oc) ? S2_GOT : (o1.wai.has(oc) ? S2_WAIVER : cell(orow, AC_S2));
       const ord = afPiso(regNf.open[oc] || "");
       buckets.d_open.push({
@@ -4576,7 +4576,7 @@ setTimeout(applyBoard,300);
       if (!code || seen.has(code)) continue;
       const iso = goIsoOpen(cell(r, AC_OPEN));
       const due = storeOpenFlag(r) && iso && iso <= todayIso;
-      const unconf = !!(due && openUnconfirmed(code, slaSt));          // 2 ต.ค.: เลยวันเปิด · ยังไม่ยืนยัน → ไม่นับเปิด ยังอยู่ในปฏิทิน
+      const unconf = false;   // 14 ธ.ค. (จี "ทำเลย"): เลยวันปัก+Active = เปิดแล้ว ไม่รอ SLA → กล่อง "เลยวันเปิด·ยังไม่ยืนยัน" ว่างเสมอ (เดิม 2 ต.ค. = due && openUnconfirmed)          // 2 ต.ค.: เลยวันเปิด · ยังไม่ยืนยัน → ไม่นับเปิด ยังอยู่ในปฏิทิน
       const opened = due && !unconf;
       if (!iso || opened || (iso < mstart && !unconf)) continue;
       seen.add(code);
@@ -4662,7 +4662,7 @@ setTimeout(applyBoard,300);
       const orow = opLut[oc];
       let oop = cell(orow, AC_OPEN); oop = (oop && oop.indexOf("1899") < 0 && oop.indexOf("1900") < 0) ? oop : "";
       const ood = afPdate(oop);
-      if ((cell(orow, AC_ACT) === "Active" || cell(orow, AC_HIDE) === "Hide") && ood && ood <= today && !openUnconfirmed(oc, slaSt)) {
+      if ((cell(orow, AC_ACT) === "Active" || cell(orow, AC_HIDE) === "Hide") && ood && ood <= today) {   // 14 ธ.ค.: ไม่รอ SLA
         opened_now++; if (ood.getFullYear() === 2026) opened_2026++;
         opened_list.push({ code: oc, name: (nameOf(oc) || cell(orow, AC_CNAME) || cell(orow, 1)), open: _isoStr(ood) });
       }
@@ -5412,7 +5412,7 @@ setTimeout(applyBoard,300);
       const orow = lut[oc];
       let oop = cell(orow, AC_OPEN); oop = (oop && oop.indexOf("1899") < 0 && oop.indexOf("1900") < 0) ? oop : "";
       const ood = afPdate(oop);
-      if ((cell(orow, AC_ACT) === "Active" || cell(orow, AC_HIDE) === "Hide") && ood && ood <= today && !openUnconfirmed(oc, smSla)) {
+      if ((cell(orow, AC_ACT) === "Active" || cell(orow, AC_HIDE) === "Hide") && ood && ood <= today) {   // 14 ธ.ค.: ไม่รอ SLA (ชุดเดียวกับ GO)
         sites.push(mk(oc, cell(orow, AC_CNAME) || oc, oop, 4, true));
       }
     });
