@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=215805" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=220625" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -12954,8 +12954,10 @@ render();
     ST.imp = { st: "loading", rows: [] }; render();
     get("planPmRead").then(function (j) {
       if (!j || !j.ok || !Array.isArray(j.rows)) throw new Error((j && j.error) || "เซิร์ฟเวอร์ยังไม่มี planPmRead — Deploy Apps Script เวอร์ชันใหม่");
-      var g = gas(), m = (g && g.model) || {}, base = [], seen = {};
-      (m.sites || []).concat(m.pool || []).forEach(function (s) { if (s.code && !seen[s.code]) { seen[s.code] = 1; base.push({ code: s.code, name: s.name || "", ll: Array.isArray(s.ll) ? s.ll : null }); } });
+      /* สาขาที่ใช้จับคู่ = Grand Opening (ไม่มีพิกัด) + แผนที่ Site Management `__smModel` (มีพิกัด `ll` · ทุกสาขา) — 19 ธ.ค.: เดิมใช้แค่ GO → จับด้วยพิกัดไม่ได้เลย */
+      var g = gas(), m = (g && g.model) || {}, sm = (window.__smModel && window.__smModel.sites) || [], llOf = {}, base = [], seen = {};
+      sm.forEach(function (s) { if (s && s.code && Array.isArray(s.ll)) llOf[s.code] = s.ll; });
+      (m.sites || []).concat(m.pool || [], sm).forEach(function (s) { if (s && s.code && !seen[s.code]) { seen[s.code] = 1; base.push({ code: s.code, name: s.name || "", ll: Array.isArray(s.ll) ? s.ll : (llOf[s.code] || null) }); } });
       ST.imp = { st: "ok", base: base, raw: j.rows, info: null, xl: "", rows: [] }; impMap(); render();
     }).catch(function (e) { ST.imp = { st: "err", err: String((e && e.message) || e) }; render(); });
   }
