@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=214157" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=215805" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -6520,13 +6520,17 @@ setTimeout(applyBoard,300);
   }
 
   /** แถว plans ของ Plan Maker (id, m JSON, f JSON) → { id, name, con, start, go, data{t:{act,pln,rem}}, note, offs, nAct } */
-  function parsePM(id, mStr, fStr) {
+  /** info = แถวจาก Excel "แผนงาน cm" (ชื่อ/ผรม./วันเปิด) — ใช้เฉพาะเมื่อ Plan Maker ไม่ได้เก็บค่านั้นไว้ (18/31 แถว m ว่าง · 19 ธ.ค.) */
+  function parsePM(id, mStr, fStr, info) {
     let m = {}, f = {};
-    try { m = JSON.parse(mStr || "{}"); } catch (e) { m = {}; }
-    try { f = JSON.parse(fStr || "{}"); } catch (e) { f = {}; }
+    try { m = JSON.parse(mStr || "{}") || {}; } catch (e) { m = {}; }
+    try { f = JSON.parse(fStr || "{}") || {}; } catch (e) { f = {}; }
+    if (typeof m !== "object") m = {};
+    if (typeof f !== "object") f = {};
     const goMark = (m.marks || []).filter(x => x && x.go)[0], gk = goMark && isFinite(+goMark.day) ? +goMark.day : GO_K;
     const out = { id: id, name: String(m.site || ""), con: String(m.con || ""), start: isIso(m.start) ? m.start : "", go: "", data: {}, note: "", offs: 0, nAct: 0 };
     if (out.start) out.go = addIso(out.start, gk);
+    if (info) { if (!out.name) out.name = String(info.name || ""); if (!out.con) out.con = String(info.con || ""); if (!out.go && isIso(info.go)) out.go = info.go; }
     const put = (t, k, v) => { if (!TSET[t] || !v) return; (out.data[t] = out.data[t] || {})[k] = v; };
     Object.keys(f).forEach(key => {
       const mm = /^(act|pln|rem)(\d+)$/.exec(key); if (!mm) return;
@@ -6551,6 +6555,69 @@ setTimeout(applyBoard,300);
     if (nr.length === 1) return { code: nr[0], how: "near", cands: nr };
     return { code: "", how: nr.length ? "many" : "none", cands: nr };
   }
+  /* ---- อ่าน Excel "แผนงาน cm" (.xlsx) ในเบราว์เซอร์ ไม่ใช้ไลบรารี — ชื่อไซต์ Plan Maker = sha1(ชื่อ) 12 ตัวแรก ---- */
+  const XENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" };
+  function xun(t) { return String(t).replace(/&(amp|lt|gt|quot|apos);/g, m => XENT[m]).replace(/&#(x?)([0-9a-fA-F]+);/g, (m, x, n) => String.fromCodePoint(parseInt(n, x ? 16 : 10))); }
+  function xtext(x) { const o = []; String(x).replace(/<rPh\b[\s\S]*?<\/rPh>/g, "").replace(/<t\b[^>]*>([\s\S]*?)<\/t>/g, (m, t) => { o.push(xun(t)); return m; }); return o.join(""); }
+  function xlsxStrings(xml) { const o = []; String(xml || "").replace(/<si\b[^>]*>([\s\S]*?)<\/si>/g, (m, b) => { o.push(xtext(b)); return m; }); return o; }
+  function colIx(ref) { const L = /^[A-Z]+/.exec(ref)[0]; let n = 0; for (let i = 0; i < L.length; i++) n = n * 26 + L.charCodeAt(i) - 64; return n - 1; }
+  /** แผ่นงาน → [[ค่า…] ต่อแถว] (index แถว = เลขแถว Excel - 1) · ช่อง t="s" แปลงจาก shared strings */
+  function xlsxRows(xml, strings) {
+    const rows = [];
+    String(xml || "").replace(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, (m, attr, body) => {
+      const r = /\br="([A-Z]+)(\d+)"/.exec(attr); if (!r || body == null) return m;
+      const t = (/\bt="(\w+)"/.exec(attr) || [])[1] || "", v = (/<v>([\s\S]*?)<\/v>/.exec(body) || [])[1];
+      let val = t === "inlineStr" ? xtext(body) : v == null ? "" : t === "s" ? (strings[+v] != null ? strings[+v] : "") : t === "str" ? xun(v) : t === "b" ? v === "1" : isFinite(+v) ? +v : xun(v);
+      (rows[+r[2] - 1] = rows[+r[2] - 1] || [])[colIx(r[1] + r[2])] = val; return m;
+    });
+    return rows;
+  }
+  function serialToIso(n) { return isFinite(+n) && +n > 20000 && +n < 80000 ? new Date(Date.UTC(1899, 11, 30) + Math.round(+n) * DAY).toISOString().slice(0, 10) : ""; }
+  /** แผ่น CM → [{name, con, go, ll}] · หาคอลัมน์จากหัวแถว 1 (สาขา / Location / ผู้รับเหมา / Grand Opening) · ไม่มีหัวครบ = ไม่ใช่แผ่น CM */
+  function cmSites(rows) {
+    const hd = (rows[0] || []).map(x => String(x == null ? "" : x).trim()), col = re => hd.findIndex(h => re.test(h));
+    const cN = col(/^สาขา$/), cL = col(/^location$/i), cC = col(/ผู้รับเหมา/), cG = col(/grand\s*opening/i);
+    if (cN < 0 || cG < 0) return [];
+    const out = [];
+    for (let i = 2; i < rows.length; i++) {
+      const r = rows[i] || [], name = String(r[cN] == null ? "" : r[cN]).trim(); if (!name) continue;
+      const ll = String(cL >= 0 && r[cL] != null ? r[cL] : "").split(",").map(x => +x.trim()), g = r[cG];
+      out.push({ name: name, con: cC >= 0 && r[cC] != null ? String(r[cC]).trim() : "", go: typeof g === "number" ? serialToIso(g) : "", ll: ll.length === 2 && ll.every(x => isFinite(x) && x) ? ll : null });
+    }
+    return out;
+  }
+  /** zip → {ชื่อไฟล์: ข้อความ} เฉพาะที่ want(ชื่อ) ผ่าน · inflate(u8) → Promise<u8> (เบราว์เซอร์ใช้ DecompressionStream "deflate-raw") */
+  function unzip(u8, inflate, want) {
+    try {
+      const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); let e = -1;
+      for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+      if (e < 0) throw new Error("ไม่ใช่ไฟล์ zip/xlsx");
+      const n = dv.getUint16(e + 10, true), dec = new TextDecoder("utf-8"), jobs = []; let p = dv.getUint32(e + 16, true);
+      for (let k = 0; k < n; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) throw new Error("zip เสีย");
+        const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+        const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + el + cl;
+        if (want && !want(name)) continue;
+        const ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), data = u8.subarray(ds, ds + csz);
+        if (meth !== 0 && meth !== 8) throw new Error("zip: บีบอัดแบบที่ไม่รองรับ");
+        jobs.push((meth === 0 ? Promise.resolve(data) : inflate(data)).then(b => [name, dec.decode(b)]));
+      }
+      return Promise.all(jobs).then(a => { const o = {}; a.forEach(x => { o[x[0]] = x[1]; }); return o; });
+    } catch (err) { return Promise.reject(/zip/.test(err.message) ? err : new Error("ไม่ใช่ไฟล์ zip/xlsx")); }
+  }
+  function km(a, b) { const R = 6371, t = x => x * Math.PI / 180, dl = t(b[0] - a[0]), dn = t(b[1] - a[1]); const h = Math.sin(dl / 2) ** 2 + Math.cos(t(a[0])) * Math.cos(t(b[0])) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+  const SAME_SPOT_KM = 0.05;
+  /** ไซต์ Plan Maker {name, ll} → Site Code · exact = ชื่อตรง · loc = ชื่อไม่ตรงแต่มีสาขาเดียวที่พิกัดห่าง ≤ 50 ม. · ที่เหลือใช้กติกาชื่อ (near/many/none ให้คนเลือก) */
+  function pmSiteMatch(info, sites) {
+    const byName = pmMatch(info && info.name, sites); if (byName.how === "exact") return byName;
+    const ll = info && info.ll;
+    if (ll && ll.length === 2) {
+      const at = sites.filter(s => s.ll && s.ll.length === 2 && isFinite(+s.ll[0]) && isFinite(+s.ll[1]) && km(ll, [+s.ll[0], +s.ll[1]]) <= SAME_SPOT_KM).map(s => s.code);
+      if (at.length === 1) return { code: at[0], how: "loc", cands: at };
+      if (at.length > 1) return { code: "", how: "many", cands: at };
+    }
+    return byName;
+  }
   /** ข้อมูล Plan Maker ที่แปลงแล้ว → แถวที่จะเพิ่ม [code, t, kind, value] (ข้ามค่าว่าง) */
   function importRows(code, p) {
     const out = [];
@@ -6558,7 +6625,7 @@ setTimeout(applyBoard,300);
     if (p.note) out.push([code, "0", "note", p.note]);
     return out;
   }
-  return { TASKS, MARKS, GO_K, planOf, marksOf, serialIso, isoSerial, addIso, diffIso, isIso, days, taskStatus, summary, index, toggleDay, applyDay, checkWrite, parsePM, pmMatch, importRows, norm };
+  return { TASKS, MARKS, GO_K, planOf, marksOf, serialIso, isoSerial, addIso, diffIso, isIso, days, taskStatus, summary, index, toggleDay, applyDay, checkWrite, parsePM, pmMatch, importRows, norm, xlsxStrings, xlsxRows, cmSites, unzip, pmSiteMatch, km };
 });
 
 </script>
@@ -12888,10 +12955,39 @@ render();
     get("planPmRead").then(function (j) {
       if (!j || !j.ok || !Array.isArray(j.rows)) throw new Error((j && j.error) || "เซิร์ฟเวอร์ยังไม่มี planPmRead — Deploy Apps Script เวอร์ชันใหม่");
       var g = gas(), m = (g && g.model) || {}, base = [], seen = {};
-      (m.sites || []).concat(m.pool || []).forEach(function (s) { if (s.code && !seen[s.code]) { seen[s.code] = 1; base.push({ code: s.code, name: s.name || "" }); } });
-      ST.imp = { st: "ok", base: base, rows: j.rows.map(function (r) { var p = C.parsePM(r[0], r[1], r[2]), mt = C.pmMatch(p.name, base); p.mt = mt; p.code = mt.how === "exact" ? mt.code : ""; p.upd = r[4] || ""; return p; }) };
-      render();
+      (m.sites || []).concat(m.pool || []).forEach(function (s) { if (s.code && !seen[s.code]) { seen[s.code] = 1; base.push({ code: s.code, name: s.name || "", ll: Array.isArray(s.ll) ? s.ll : null }); } });
+      ST.imp = { st: "ok", base: base, raw: j.rows, info: null, xl: "", rows: [] }; impMap(); render();
     }).catch(function (e) { ST.imp = { st: "err", err: String((e && e.message) || e) }; render(); });
+  }
+  /* แปลงแถว Plan Maker + (ถ้ามี) รายชื่อจาก Excel → จับคู่ · รหัสที่คนพิมพ์เองคงไว้ · prefill เฉพาะชื่อตรง (exact) หรือพิกัดตรงสาขาเดียว (loc) */
+  function impMap() {
+    var I = ST.imp, keep = {}; (I.rows || []).forEach(function (p) { if (p.manual) keep[p.id] = p.code; });
+    I.rows = I.raw.map(function (r) {
+      var inf = I.info && Object.prototype.hasOwnProperty.call(I.info, r[0]) ? I.info[r[0]] : null, p = C.parsePM(r[0], r[1], r[2], inf);
+      var mt = C.pmSiteMatch({ name: p.name, ll: inf && inf.ll }, I.base); p.mt = mt; p.fromXl = !!(inf && !C.parsePM(r[0], r[1], r[2]).name);
+      if (Object.prototype.hasOwnProperty.call(keep, p.id)) { p.code = keep[p.id]; p.manual = true; } else p.code = mt.how === "exact" || mt.how === "loc" ? mt.code : "";
+      p.upd = r[4] || ""; return p;
+    });
+  }
+  function sha12(txt) { return crypto.subtle.digest("SHA-1", new TextEncoder().encode(txt)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("").slice(0, 12); }); }
+  function inflateRaw(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  /** Excel "แผนงาน cm" → I.info {รหัสไซต์ PM: {name, con, go, ll}} — อ่านในเครื่อง ไม่ส่งไฟล์ไปไหน */
+  function impXlsx(file) {
+    var I = ST.imp; if (!file || !I) return;
+    I.xl = "⏳ กำลังอ่าน " + file.name + " …"; render();
+    file.arrayBuffer().then(function (ab) { return C.unzip(new Uint8Array(ab), inflateRaw, function (n) { return /^xl\/(sharedStrings|worksheets\/sheet\d+)\.xml$/.test(n); }); })
+      .then(function (f) {
+        var ss = C.xlsxStrings(f["xl/sharedStrings.xml"] || ""), list = [];
+        Object.keys(f).filter(function (n) { return /worksheets/.test(n); }).sort().forEach(function (n) { list = list.concat(C.cmSites(C.xlsxRows(f[n], ss))); });
+        if (!list.length) throw new Error("ไม่เจอแผ่น CM (ต้องมีหัวคอลัมน์ สาขา / Grand Opening)");
+        return Promise.all(list.map(function (x) { return sha12(x.name).then(function (h) { return [h, x]; }); }));
+      })
+      .then(function (pairs) {
+        var info = Object.create(null); pairs.forEach(function (p) { if (!info[p[0]]) info[p[0]] = p[1]; });
+        var hit = I.raw.filter(function (r) { return info[r[0]]; }).length;
+        I.info = info; I.xl = "✓ " + file.name + " · " + pairs.length + " ไซต์ · ตรงกับ Plan Maker " + hit + " / " + I.raw.length; impMap(); render();
+      })
+      .catch(function (e) { I.xl = "⛔ อ่านไฟล์ไม่ได้: " + ((e && e.message) || e); render(); });
   }
   function impHtml() {
     var I = ST.imp, h = '<div class="cp-det" style="border-color:#7c3aed"><b>ย้ายข้อมูลจาก Plan Maker</b> <span style="font-size:12px;color:var(--t2)">— อ่านแท็บ plans อย่างเดียว · เพิ่มเฉพาะช่องที่ยังว่าง ไม่ทับของที่กรอกใน Pipeline แล้ว</span> <button type="button" class="cp-btn" id="cp-impx" style="float:right">ปิด ✕</button>';
@@ -12900,21 +12996,25 @@ render();
     var g = gas(), byCode = {}; (g.res || []).forEach(function (r) { byCode[r.code] = r; });
     var nameOf = {}; I.base.forEach(function (b) { nameOf[b.code] = b.name; });
     h += '<datalist id="cp-codes">' + I.base.map(function (b) { return '<option value="' + esc(b.code) + '">' + esc(b.name) + "</option>"; }).join("") + "</datalist>";
+    var nNo = I.rows.filter(function (p) { return !p.name; }).length;
+    h += '<div style="margin-top:8px;font-size:12.5px">① เลือกไฟล์ Excel <b>แผนงาน cm</b> (ไฟล์ที่ Plan Maker ใช้ตั้งรายชื่อไซต์) <input type="file" id="cp-xlsx" accept=".xlsx"> <span style="color:var(--t2)">' + esc(I.xl || (nNo ? "⚠️ Plan Maker ไม่ได้เก็บชื่อไว้ " + nNo + " ไซต์ — ต้องใช้ไฟล์นี้บอกชื่อ/พิกัด" : "")) + '</span><br><span style="font-size:11.5px;color:var(--t2)">อ่านในเครื่องนี้อย่างเดียว ไม่อัปโหลด · ใช้ชื่อ + พิกัด จับคู่กับ Site Code ② ตรวจตารางแล้วกดนำเข้า</span></div>';
     h += '<div class="cp-wrap" style="margin-top:8px"><table class="cp-im"><thead><tr><th>ชื่อใน Plan Maker</th><th>ผรม. (PM)</th><th>วันเปิด (PM)</th><th>วันทำจริง</th><th>Site Code (ตรวจ/แก้ได้)</th><th>ชื่อใน Pipeline</th><th>วันปัก Pipeline</th><th>ผรม. Pipeline</th><th>ต้องเช็ก</th></tr></thead><tbody>';
     var nOk = 0;
     I.rows.forEach(function (p, i) {
       var r = byCode[p.code], pin = r ? r.pin : "", prm = p.code ? ((g.prm || {})[p.code] || "") : "", flags = [];
-      if (!p.code) flags.push(p.mt.how === "many" ? "ชื่อคล้ายหลายสาขา: " + p.mt.cands.slice(0, 4).join(", ") : p.mt.how === "near" ? "ชื่อไม่ตรงเป๊ะ — ใกล้ " + p.mt.code + " " + (nameOf[p.mt.code] || "") + " (ตรวจแล้วพิมพ์รหัสเอง)" : "หาชื่อไม่เจอ");
+      if (!p.code && !p.name) flags.push("Plan Maker ไม่ได้เก็บชื่อ — เลือกไฟล์ Excel ด้านบน หรือพิมพ์รหัสเอง");
+      else if (!p.code) flags.push(p.mt.how === "many" ? "ชื่อคล้ายหลายสาขา: " + p.mt.cands.slice(0, 4).join(", ") : p.mt.how === "near" ? "ชื่อไม่ตรงเป๊ะ — ใกล้ " + p.mt.code + " " + (nameOf[p.mt.code] || "") + " (ตรวจแล้วพิมพ์รหัสเอง)" : "หาชื่อไม่เจอ");
       else if (!Object.prototype.hasOwnProperty.call(nameOf, p.code)) flags.push("ไม่มีรหัสนี้ใน Pipeline");
       else {
         if (!pin) flags.push("ยังไม่มีวันปักใน Pipeline");
         else if (p.go && p.go !== pin) { var dg = C.diffIso(pin, p.go); flags.push("วันเปิดใน PM " + (dg > 0 ? "ช้ากว่า" : "เร็วกว่า") + "วันปัก " + Math.abs(dg) + " วัน"); }
         if (p.con && prm && C.norm(prm).indexOf(C.norm(p.con)) < 0 && C.norm(p.con).indexOf(C.norm(prm)) < 0) flags.push("ผรม. ไม่ตรง");
+        if (!p.manual && p.mt.how === "loc") flags.push("จับคู่จากพิกัด (ชื่อไม่ตรง) — ดูชื่อใน Pipeline ว่าใช่ที่เดียวกัน");
         if (p.offs) flags.push("มีวันที่ติ๊กออก (off) " + p.offs + " วัน — ไม่ย้าย");
         nOk++;
       }
       p.flags = flags;
-      h += "<tr><td>" + esc(p.name) + "</td><td>" + esc(p.con) + "</td><td>" + esc(th(p.go)) + "</td><td>" + p.nAct + ' วัน</td><td><input data-imp="' + i + '" list="cp-codes" value="' + esc(p.code) + '" style="font:inherit;width:110px"></td><td>' + esc(nameOf[p.code] || "") + "</td><td>" + esc(th(pin)) + "</td><td>" + esc(prm) + '</td><td class="' + (flags.length ? "bad" : "ok") + '">' + (flags.length ? esc(flags.join(" · ")) : "✓") + "</td></tr>";
+      h += "<tr><td>" + esc(p.name || "(ไม่มีชื่อ · " + p.id + ")") + (p.fromXl ? ' <span title="ชื่อจากไฟล์ Excel">📄</span>' : "") + "</td><td>" + esc(p.con) + "</td><td>" + esc(th(p.go)) + "</td><td>" + p.nAct + ' วัน</td><td><input data-imp="' + i + '" list="cp-codes" value="' + esc(p.code) + '" style="font:inherit;width:110px"></td><td>' + esc(nameOf[p.code] || "") + "</td><td>" + esc(th(pin)) + "</td><td>" + esc(prm) + '</td><td class="' + (flags.length ? "bad" : "ok") + '">' + (flags.length ? esc(flags.join(" · ")) : "✓") + "</td></tr>";
     });
     h += '</tbody></table></div><div style="margin-top:8px"><button type="button" class="cp-btn pri" id="cp-impgo">นำเข้า ' + nOk + " / " + I.rows.length + ' ไซต์ที่มี Site Code</button> <span style="font-size:12px;color:var(--t2)">แถวที่ Site Code ว่าง = ไม่นำเข้า · ตรวจคอลัมน์ "ต้องเช็ก" ก่อนกด</span></div></div>';
     return h;
@@ -12925,7 +13025,7 @@ render();
     I.rows.forEach(function (p) { if (!p.code) return; if (!Object.prototype.hasOwnProperty.call(known, p.code)) { unk.push(p.code); return; } if (dup[p.code]) bad.push(p.code); dup[p.code] = 1; n++; if ((p.flags || []).length) nFlag++; rows = rows.concat(C.importRows(p.code, p)); });
     if (unk.length) { alert("ไม่มีรหัสนี้ใน Pipeline: " + unk.join(", ") + " — แก้หรือลบออกก่อน"); return; }
     if (bad.length) { alert("Site Code ซ้ำกันหลายแถว: " + bad.join(", ") + " — แก้ให้เหลือแถวเดียวก่อน"); return; }
-    if (!window.confirm("นำเข้า " + n + " ไซต์ (" + rows.length + " ช่องข้อมูล) เข้าแท็บ PLAN_Data?" + (nFlag ? "\n⚠️ ในนี้มี " + nFlag + " ไซต์ที่ยังมีเรื่องต้องเช็ก (วันเปิด/ผรม. ไม่ตรง) — ตรวจแล้วใช่ไหม" : "") + "\nช่องที่มีข้อมูลใน Pipeline แล้วจะข้าม ไม่ทับ")) return;
+    if (!window.confirm("นำเข้า " + n + " ไซต์ (" + rows.length + " ช่องข้อมูล) เข้าแท็บ PLAN_Data?" + (nFlag ? "\n⚠️ ในนี้มี " + nFlag + " ไซต์ที่ยังมีเรื่องต้องเช็ก (ดูคอลัมน์ 'ต้องเช็ก') — ตรวจแล้วใช่ไหม" : "") + "\nช่องที่มีข้อมูลใน Pipeline แล้วจะข้าม ไม่ทับ")) return;
     post({ action: "planImport", rows: rows }).then(function (j) { alert("นำเข้าแล้ว " + j.added + " ช่อง · มีอยู่แล้วข้าม " + j.skipped + " · ข้อมูลผิด " + j.bad); ST.imp = null; load(); })
       .catch(function (e) { alert("นำเข้าไม่สำเร็จ: " + ((e && e.message) || e)); });
   }
@@ -12939,7 +13039,8 @@ render();
     var im = el.querySelector("#cp-imp"); if (im) im.onclick = impStart;
     var ix = el.querySelector("#cp-impx"); if (ix) ix.onclick = function () { ST.imp = null; render(); };
     var ig = el.querySelector("#cp-impgo"); if (ig) ig.onclick = impGo;
-    Array.prototype.forEach.call(el.querySelectorAll("[data-imp]"), function (inp) { inp.onchange = function () { var p = ST.imp.rows[+inp.getAttribute("data-imp")]; p.code = inp.value.trim().toUpperCase(); render(); }; });
+    var xf = el.querySelector("#cp-xlsx"); if (xf) xf.onchange = function () { impXlsx(xf.files && xf.files[0]); };
+    Array.prototype.forEach.call(el.querySelectorAll("[data-imp]"), function (inp) { inp.onchange = function () { var p = ST.imp.rows[+inp.getAttribute("data-imp")]; p.code = inp.value.trim().toUpperCase(); p.manual = true; render(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("tr.cp-row"), function (tr) { tr.onclick = function () { var c = tr.getAttribute("data-code"); ST.sel = ST.sel === c ? "" : c; render(); var d = document.getElementById("cp-det"); if (d && ST.sel) d.scrollIntoView({ behavior: "smooth", block: "nearest" }); }; });
     var cl = el.querySelector("#cp-close"); if (cl) cl.onclick = function () { ST.sel = ""; render(); };
     var sb = el.querySelector("#cp-sub"); if (sb) sb.onchange = function () { ST.sub = sb.checked; render(); };
