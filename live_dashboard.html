@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=150911" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=125805" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -2487,7 +2487,7 @@ tr.go-nd-hide{display:none!important}
   }
 
   // ---- weekly signed vs sign-backlog (bars = signed that week, line = backlog at week end) ----
-  /*SIGNWEEK*/var SIGN_WEEKLY = [{"ws": "2026-01-01", "label": "1 Jan", "signed": 0, "backlog": 60}, {"ws": "2026-01-08", "label": "8 Jan", "signed": 1, "backlog": 68}, {"ws": "2026-01-15", "label": "15 Jan", "signed": 1, "backlog": 67}, {"ws": "2026-01-22", "label": "22 Jan", "signed": 5, "backlog": 67}, {"ws": "2026-01-29", "label": "29 Jan", "signed": 0, "backlog": 86}, {"ws": "2026-02-05", "label": "5 Feb", "signed": 2, "backlog": 95}, {"ws": "2026-02-12", "label": "12 Feb", "signed": 1, "backlog": 101}, {"ws": "2026-02-19", "label": "19 Feb", "signed": 1, "backlog": 107}, {"ws": "2026-02-26", "label": "26 Feb", "signed": 0, "backlog": 112}, {"ws": "2026-03-05", "label": "5 Mar", "signed": 3, "backlog": 117}, {"ws": "2026-03-12", "label": "12 Mar", "signed": 1, "backlog": 123}, {"ws": "2026-03-19", "label": "19 Mar", "signed": 0, "backlog": 137}, {"ws": "2026-03-26", "label": "26 Mar", "signed": 15, "backlog": 128}, {"ws": "2026-04-02", "label": "2 Apr", "signed": 7, "backlog": 130}, {"ws": "2026-04-09", "label": "9 Apr", "signed": 5, "backlog": 126}, {"ws": "2026-04-16", "label": "16 Apr", "signed": 8, "backlog": 118}, {"ws": "2026-04-23", "label": "23 Apr", "signed": 10, "backlog": 123}, {"ws": "2026-04-30", "label": "30 Apr", "signed": 11, "backlog": 114}, {"ws": "2026-05-07", "label": "7 May", "signed": 7, "backlog": 113}, {"ws": "2026-05-14", "label": "14 May", "signed": 2, "backlog": 136}, {"ws": "2026-05-21", "label": "21 May", "signed": 5, "backlog": 136}, {"ws": "2026-05-28", "label": "28 May", "signed": 6, "backlog": 130}, {"ws": "2026-06-04", "label": "4 Jun", "signed": 3, "backlog": 135}, {"ws": "2026-06-11", "label": "11 Jun", "signed": 4, "backlog": 141}, {"ws": "2026-06-18", "label": "18 Jun", "signed": 5, "backlog": 141}, {"ws": "2026-06-25", "label": "25 Jun", "signed": 8, "backlog": 145}, {"ws": "2026-07-02", "label": "2 Jul", "signed": 7, "backlog": 141}, {"ws": "2026-07-09", "label": "9 Jul", "signed": 8, "backlog": 133}, {"ws": "2026-07-16", "label": "16 Jul", "signed": 6, "backlog": 145}, {"ws": "2026-07-23", "label": "23 Jul", "signed": 3, "backlog": 156}, {"ws": "2026-07-30", "label": "30 Jul", "signed": 7, "backlog": 160}, {"ws": "2026-08-06", "label": "6 Aug", "signed": 4, "backlog": 167}, {"ws": "2026-08-13", "label": "13 Aug", "signed": 7, "backlog": 163}, {"ws": "2026-08-20", "label": "20 Aug", "signed": 4, "backlog": 174}, {"ws": "2026-08-27", "label": "27 Aug", "signed": 10, "backlog": 171}, {"ws": "2026-09-03", "label": "3 Sep", "signed": 8, "backlog": 169}, {"ws": "2026-09-10", "label": "10 Sep", "signed": 5, "backlog": 167}, {"ws": "2026-09-17", "label": "17 Sep", "signed": 3, "backlog": 172}, {"ws": "2026-09-24", "label": "24 Sep", "signed": 2, "backlog": 183}];
+  /*SIGNWEEK*/var SIGN_WEEKLY = [];
   function renderSignWeekly(){
     var host = document.getElementById('sw-chart'); if(!host) return;
     var D = SIGN_WEEKLY || [];
@@ -5601,6 +5601,36 @@ setTimeout(applyBoard,300);
     out.forEach(x => { delete x._k; });
     return out;
   }
+  /** กราฟ "เซ็นสัญญารายสัปดาห์ เทียบ Backlog รอเซ็น" (แท็บ Site Negotiation) — port ของ refresh_data.build_sign_weekly
+   *  18 ธ.ค. 69 (จี "ทำไมมันถึงแค่กันยา"): เดิม SIGN_WEEKLY ฝังมากับ HTML รายวัน (build ล่าสุด 30 ก.ย.) ไม่เคยคำนวณสด → กราฟค้างที่สัปดาห์ 24 ก.ย.
+   *  สัปดาห์ละ 7 วัน เริ่ม 1 ม.ค. 2026 · ทุกไซต์ (ไม่จำกัดปีอนุมัติรถตู้) ยกเว้น expExcluded
+   *  signed = วันเซ็น (SLA AA หรือ Site Nego วันเซ็นจริง) ตกในสัปดาห์ · backlog = อนุมัติรถตู้ภายในสิ้นสัปดาห์ และยังไม่เซ็น/ยกเลิก ณ สิ้นสัปดาห์ */
+  function buildSignWeekly(tabs, L, todayArg) {
+    const rows = tabs.sla || [], today = todayArg ? dateOnly(todayArg) : todayDate();
+    const start = new Date(SIGN_SLA_FROM_YEAR, 0, 1);
+    if (today < start) return [];
+    const d0 = v => { const d = parseDate(v); return d ? dateOnly(d) : null; };
+    const cohort = [];
+    for (let i = HEADER_ROW + 1; i < rows.length; i++) {
+      const r = rows[i], code = cell(r, COL_CODE);
+      if (!code || expExcluded(cell(r, COL_EXPANSION))) continue;
+      cohort.push([d0(cell(r, COL_APPROVED)),
+        d0(normDate(cell(r, COL_SIGN_DATE) || (L.sign2 ? (L.sign2[code] || "") : ""))),
+        d0(cell(r, COL_CANCEL_DATE))]);
+    }
+    const out = [], DAY = 86400000, nweeks = Math.floor(Math.round((today - start) / DAY) / 7) + 1;
+    for (let w = 0; w < nweeks; w++) {
+      const ws = new Date(SIGN_SLA_FROM_YEAR, 0, 1 + 7 * w), we = new Date(SIGN_SLA_FROM_YEAR, 0, 7 + 7 * w);
+      let signed = 0, backlog = 0;
+      cohort.forEach(([ad, sd, cd]) => {
+        if (sd && sd >= ws && sd <= we) signed++;
+        if (ad && ad <= we && (!sd || sd > we) && (!cd || cd > we)) backlog++;
+      });
+      const iso = ws.getFullYear() + "-" + String(ws.getMonth() + 1).padStart(2, "0") + "-" + String(ws.getDate()).padStart(2, "0");
+      out.push({ ws: iso, label: ws.getDate() + " " + MONTHS[ws.getMonth()], signed: signed, backlog: backlog });
+    }
+    return out;
+  }
 
   return {
     // constants (read-only exposure for tests/UI labels)
@@ -5631,7 +5661,7 @@ setTimeout(applyBoard,300);
     // Site Management map model (chunk 2) — merges GO model + Construction + AR coords.
     buildSiteMgmtModel, smCleanPrm, SM_PROV_REGION,
     // Site Negotiation tab — SLA เซ็นสัญญา (SIGN_SLA_ROWS)
-    buildSignSlaRows, signSlaType, signSlaStatus,
+    buildSignSlaRows, signSlaType, signSlaStatus, buildSignWeekly,
   };
 });
 
@@ -6354,8 +6384,10 @@ setTimeout(applyBoard,300);
   });
   core.then(function (res) {
     var tabs = res.tabs, CE = window.CalcEngine;
-    var rows = CE.buildSignSlaRows(tabs, CE.buildLookups(tabs));
+    var L = CE.buildLookups(tabs), rows = CE.buildSignSlaRows(tabs, L);
     SIGN_SLA_ROWS = rows;               // global var ของ HTML รายวัน (script ระดับบนสุด)
+    // 18 ธ.ค. 69: กราฟเซ็นรายสัปดาห์ vs Backlog คำนวณสด (เดิมค่าฝังค้างที่ 24 ก.ย.) · renderSignSla เรียก renderSignWeekly ต่อเอง
+    if (typeof SIGN_WEEKLY !== "undefined" && CE.buildSignWeekly) SIGN_WEEKLY = CE.buildSignWeekly(tabs, L);
     renderSignSla();
     bar.remove();
   }).catch(function (e) {
