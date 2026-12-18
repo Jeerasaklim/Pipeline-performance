@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=125805" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=142949" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -10624,7 +10624,7 @@ render();
   function grIndex(d) {
     var by = {};
     (d.rows || []).forEach(function (r) {
-      var e = { code: r[0], ts: r[1], t: d.types[r[2]] || "", note: r[3], conf: r[4], exp: r[5], link: r[6], linkN: r[7], pipe: r[8], pipeN: r[9], who: r[10] };
+      var e = { code: r[0], ts: r[1], t: d.types[r[2]] || "", note: r[3], conf: r[4], exp: r[5], link: r[6], linkN: r[7], pipe: r[8], pipeN: r[9], who: r[10], o5: r[11] || "", o5c: r[12] || "" };
       (by[e.code] = by[e.code] || []).push(e);
     });
     Object.keys(by).forEach(function (c) {
@@ -10640,6 +10640,7 @@ render();
         if (e.link) { g.link = e.link; g.linkN = e.linkN || g.linkN; } else if (e.linkN) g.linkN = e.linkN;
         if (e.pipe) { g.pipe = e.pipe; g.pipeN = e.pipeN || g.pipeN; } else if (e.pipeN) g.pipeN = e.pipeN;
         if (e.exp) g.exp = e.exp;
+        if (e.o5) g.o5 = e; if (e.o5c) g.o5c = e;   // 18 ธ.ค. ตรวจ อ.5 — ค่าล่าสุดตามเวลา (ev เรียงแล้ว)
       });
       // สถานะ = ดูลำดับเวลา: สั่งแก้ล่าสุด เทียบกับ การยื่นล่าสุด (ยื่นเอกสารอ.1 หรือ แบบแก้ไข) · ได้ อ.1 แล้ว = ไม่นับค้างแก้
       var lf = g.fix.length ? g.fix[g.fix.length - 1] : null, ls = g.lastSub || null;
@@ -10846,9 +10847,48 @@ render();
         if (!j || !j.ok || !j.rows) throw new Error((j && j.error) || "โหลดไม่สำเร็จ");
         GR.d = j; GR.by = grIndex(j); GR.st = "ok"; GR.notesErr = j.notes == null; NOTES = j.notes || {}; CAN = !!(j.me && j.me.note);
         render();
+        o5Fill();
       })
-      .catch(function (e) { GR.st = "err"; GR.err = String((e && e.message) || e); GR.by = {}; render(); });
+      .catch(function (e) { GR.st = "err"; GR.err = String((e && e.message) || e); GR.by = {}; render(); o5Fill(); });
   }
+
+
+  /* ---- 18 ธ.ค. (จี "อยากเพิ่มข้อมูลตรวจ อ.5 ว่าในสาขามีตรวจไหม" → "ทำเลย"): บรรทัด "ตรวจ อ.5" ในหน้าต่างสาขาของ Grand Opening ----
+   * ต้นทาง: AppSheet รัฐกิจ CJX_GRTransactions → Tank G APP_GR_Log คอลัมน์ L (X "ตรวจ / ยื่น ขอ อ.6 หรือ ไม่" กรอกตอน น.4/ส่ง อ.1/ยืนยันเข้างาน)
+   *   และ M (BZ "ยืนยันตรวจ อ.6 (หลังได้ อ.1)") — ป้าย AppSheet เขียน อ.6 แต่ทีมเรียก อ.5 (หมายเหตุแถวเดียวกันตรง 294/311)
+   * ลำดับ: ยืนยันหลังได้ อ.1 (M) ล่าสุด ชนะ · ไม่มี → ค่าจากฟอร์ม (L) ล่าสุด · ไม่มีทั้งคู่ = "ยังไม่มีข้อมูล" (ไม่เดาเป็น ไม่ตรวจ)
+   * อ่านอย่างเดียว ⛔ ไม่มีช่องกรอก · โหลดไม่ได้ = บอกว่าโหลดไม่ได้ (ไม่โชว์ว่างเงียบ) */
+  function o5Html(code) {
+    var lab = '<span style="color:#475569">ตรวจ อ.5:</span> ';
+    if (GR.st === "err") return lab + '<span style="color:#b91c1c">⚠️ โหลดบันทึกรัฐกิจไม่ได้ — ' + esc(GR.err) + '</span>';
+    if (GR.st !== "ok") return lab + '<span style="color:#64748b">กำลังโหลดบันทึกรัฐกิจ…</span>';
+    var r0 = GR.d && GR.d.rows && GR.d.rows[0];
+    if (r0 && r0.length < 13) return lab + '<span style="color:#b45309">⚠️ เซิร์ฟเวอร์ยังไม่ส่งช่อง อ.5 (รอ Deploy GAS)</span>';
+    var g = GR.by[code], e = g && (g.o5c || g.o5);
+    if (!e) return lab + '<span style="color:#64748b">— ยังไม่มีข้อมูลในบันทึกรัฐกิจ (AppSheet)</span>';
+    var v = g.o5c ? g.o5c.o5c : g.o5.o5, col = v === "ตรวจ" ? "#b45309" : v === "ไม่ตรวจ" ? "#047857" : "#1d4ed8";
+    var src = g.o5c ? "รัฐกิจยืนยันหลังได้ อ.1" : "บันทึกรัฐกิจ · " + e.t;
+    var diff = (g.o5c && g.o5 && g.o5.o5 !== v) ? ' · <span style="color:#b45309">ฟอร์มก่อนหน้าเขียน "' + esc(g.o5.o5) + '"</span>' : "";
+    return lab + '<b style="color:' + col + '">' + esc(v) + '</b> <span style="color:#64748b">· ' + esc(src) + ' (' + esc(String(e.ts || "").slice(0, 10)) + ')</span>' + diff;
+  }
+  function o5Fill() {
+    var w = document.getElementById("go-editor"); if (!w) return;
+    var t = w.querySelector(".go-ed-title"); if (!t) return;
+    var code = String(t.textContent || "").split(" · ")[0].trim(); if (!code) return;
+    var el = w.querySelector("#go-o5");
+    if (!el) {
+      var sub = w.querySelector(".go-ed-sub"); if (!sub) return;
+      el = document.createElement("div"); el.id = "go-o5"; el.className = "go-ed-sub";
+      sub.parentNode.insertBefore(el, sub.nextSibling);
+    }
+    if (GR.st === "idle") load();
+    el.innerHTML = o5Html(code);
+  }
+  (function o5Watch() {
+    var w = document.getElementById("go-editor");
+    if (!w || typeof MutationObserver === "undefined") { setTimeout(o5Watch, 1500); return; }
+    new MutationObserver(function () { if (!w.querySelector("#go-o5") && w.querySelector(".go-ed-title")) o5Fill(); }).observe(w, { childList: true });
+  })();
 
   var _st = window.showTab;
   window.showTab = function (id) { var r = _st.apply(this, arguments); if (id === "o1") { if (GR.st === "idle") load(); render(); } return r; };
