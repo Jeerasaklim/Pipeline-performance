@@ -638,7 +638,14 @@ function planCalc_(SITES, RECS) {
   /* ---- โหลด ---- */
   function get(action, extra) {
     var u = window.DPT_GAS_URL, url = u + (u.indexOf("?") < 0 ? "?" : "&") + "action=" + action + (extra || "") + "&token=" + encodeURIComponent(window.DPT_ID_TOKEN || "");
-    return (typeof window.DPT_hedgedGet === "function" ? window.DPT_hedgedGet(url) : fetch(url, { redirect: "follow" }).then(function (r) { return r.json(); }));
+    return (typeof window.DPT_hedgedGet === "function" ? window.DPT_hedgedGet(url) : fetch(url, { redirect: "follow" }).then(function (r) { return r.json(); })).then(oldSrv);
+  }
+  /* เซิร์ฟเวอร์ตอบ "unknown action: X" = Apps Script ที่ deploy อยู่ยังเป็นเวอร์ชันเก่า (โค้ดในเครื่องมีแล้ว) → บอกตรง ๆ ว่าต้อง deploy
+   * เจอ 22 ธ.ค. 69: ปุ่มลิงก์ผู้รับเหมาขึ้น "unknown action: prmLinks" จีงง */
+  function oldSrv(j) {
+    var m = j && !j.ok && /^unknown action: *(\S*)/.exec(j.error || "");
+    if (m) j.error = "เซิร์ฟเวอร์ (Apps Script) ยังเป็นเวอร์ชันเก่า ไม่มีคำสั่ง " + m[1] + " — ต้องวางโค้ดล่าสุด แล้ว Deploy → Manage deployments → ✏️ → New version";
+    return j;
   }
   function load() {
     var g = gas();
@@ -663,7 +670,7 @@ function planCalc_(SITES, RECS) {
     body.token = window.DPT_ID_TOKEN;
     return fetch(window.DPT_GAS_URL, { method: "post", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
       .then(function (r) { return r.text(); })
-      .then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} if (!j) throw new Error("ส่งแล้วแต่ Google ไม่ตอบผล — โหลดหน้าใหม่แล้วเช็ก"); if (!j.ok) throw new Error(j.error || "บันทึกไม่สำเร็จ"); return j; });
+      .then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} if (!j) throw new Error("ส่งแล้วแต่ Google ไม่ตอบผล — โหลดหน้าใหม่แล้วเช็ก"); oldSrv(j); if (!j.ok) throw new Error(j.error || "บันทึกไม่สำเร็จ"); return j; });
   }
   function setVal(code, t, kind, v) { ((ST.ix[code] = ST.ix[code] || {})[t] = ST.ix[code][t] || {})[kind] = v; }
   /* บันทึก: ต่อคิวทีละช่อง (ส่งตามลำดับ ไม่แซงกัน) · ติ๊กวัน = ส่ง "เพิ่ม/ลบวันนี้" ให้ server คิดบนค่าล่าสุดในชีต (หน้าเปิดค้างไม่ทับของคนอื่น)
