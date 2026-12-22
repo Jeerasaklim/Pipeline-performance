@@ -1732,6 +1732,12 @@ function planCalc_(SITES, RECS) {
     ".cx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.cx-grid .n4c{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border-radius:10px;padding:8px 12px;margin:0;line-height:1.35;border:1px solid transparent;font-size:12px;min-width:0}" +
     ".cx-grid .n4c b{display:flex;gap:6px;align-items:center;font-size:13.5px}.cx-grid .n4c>span,.cx-grid .n4c small{font-size:12px;opacity:1}.cx-grid .n4c small{color:inherit;opacity:.8}.cx-grid .n4c.un{border:1px dashed #B9B0A6}.cx-grid .n4c.un>span{display:block}" +
     "#n4bar .fx-res{margin-top:10px;font-size:12.5px}" +
+    ".fx-mod{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px}.fx-mod[hidden]{display:none}" +
+    ".fx-box{background:var(--pm-card,#fff);color:var(--pm-ink,#0d1421);border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.28);width:min(760px,100%);max-height:90vh;overflow:auto;padding:16px 18px}" +
+    ".fx-mh{display:flex;align-items:center;gap:10px;margin-bottom:6px}.fx-mh b{font-size:16px}#fx-x{margin-left:auto;border:0;background:transparent;font-size:18px;cursor:pointer;color:var(--pm-mut);padding:2px 6px;border-radius:6px}#fx-x:hover{background:rgba(0,0,0,.06)}" +
+    ".fx-box .n4tb{margin-top:4px}.fx-box .n4tb td:first-child{width:220px}.fx-box .n4tb tr[hidden]{display:none}.fx-box .n4tb td{border-top:1px solid var(--pm-line)}.fx-mf{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--pm-line)}" +
+    "#fx-cancel{background:transparent;color:var(--pm-ink);border:1px solid var(--pm-line);border-radius:8px;padding:6px 16px;font:inherit;cursor:pointer}" +
+    ".fx-done{margin-top:8px;font-size:12.5px;font-weight:700;color:#0B5D2A;background:#DDF3E4;border-radius:8px;padding:5px 10px;display:inline-block}" +
     ".ix-p{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}.ix-p.bad{background:#FCDDE0;color:#8C1420}.ix-p.risk{background:#FFE8CC;color:#7A3E00}.ix-p.ok,.ix-p.pass{background:#DDF3E4;color:#0B5D2A}.ix-p.n{background:#ECEEF2;color:#4A5568}" +
     ".ix-trk{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:0 0 8px}.ix-st{border-radius:8px;padding:6px 3px 7px;text-align:center;font-size:11.5px;line-height:1.3;border-top:4px solid;min-width:0}" +
     ".ix-st b{display:block;font-size:15px}.ix-st span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ix-st i{display:block;font-style:normal;font-weight:700;margin-top:2px;white-space:nowrap}" +
@@ -1808,17 +1814,17 @@ function planCalc_(SITES, RECS) {
   function fxDate(id, v, dis) { return '<input class="in" id="' + id + '" type="date" value="' + esc(v || "") + '"' + (dis ? " disabled" : "") + ' style="width:150px">'; }
   function fxEdHtml(code) {
     var G = window.GoCheck, T = window.GoCheckTab, r = G && G.result(code); if (!r || !T || !T.can || !window.DPT_ROLE) return "";
-    var can = T.can(); if (!can.cmx && !can.rd) return "";
+    var can = T.can(), ro = !can.cmx && !can.rd && !can.n4f;
     var ov = (gas() || {}).ov || {}, f4 = G.parseN4f((ov.n4f || {})[code]) || { a5: null, pipe: null }, rd = G.parseRd((ov.rd || {})[code]) || { s: "", d: "", ag: "" },
       cx = G.parseCmx((ov.cmx || {})[code]) || { w: { s: "", d: "" }, e: { s: "", d: "" } }, a5 = f4.a5 || { s: "", d: "" }, pp = f4.pipe || { s: "", d: "" };
     var fx = r.fx || {}, src = (fx.a5 && fx.a5.src) || "", n4r = (((gas() || {}).n4) || {})[code] || {};
     var from4 = function (k, mine) { var o = n4r[k]; return !mine && o && o.v ? "ตอนนี้ใช้ค่าจาก น.4: " + o.v + (o.note && o.note !== "-" ? " (" + o.note.replace(/\s+/g, " ").slice(0, 60) + ")" : "") + " · " : ""; };
     var row = function (k, mid, note) { return "<tr data-k=\"" + k + "\"><td class=\"n4t\"><b><i class=\"n4i\">" + FX_TOP[k][0] + "</i> " + esc(FX_TOP[k][1]) + "</b>" + (note ? '<div class="mut">' + esc(note) + "</div>" : "") + "</td><td><div class=\"fx-in\">" + mid + "</div></td></tr>"; };
     var no4 = !can.n4f, n4note = no4 ? (can.cmx ? "รอ Deploy Apps Script เวอร์ชันใหม่ ถึงจะบันทึกเรื่องนี้ได้" : "ไม่มีสิทธิ์แก้") : "";
-    var fl = G.factors(code, today()) || [], hasU = fl.some(function (x) { return x.st === "u"; });
-    // ยังมีเรื่อง "ยังไม่ระบุ" = เปิดช่องกรอกให้เห็นเลย (จี "ไม่เห็นมีเลย") · ผู้ใช้ปิดเองแล้วไม่เปิดซ้ำ
-    return '<details id="fx-ed"' + (ST.fxOpen === true || (ST.fxOpen !== false && hasU) ? " open" : "") + "><summary>✏️ แก้ปัจจัยของไซต์นี้ (คำนวณวันใหม่ทันที ทั้งแท็บนี้และแท็บ Grand Opening)</summary>" +
-      '<table class="n4tb"><thead><tr><th>เรื่อง</th><th>ไซต์นี้</th></tr></thead><tbody>' +
+    /* 22 ธ.ค. 69 (จี "ทำเป็น Pop Up … กดที่กล่องแล้วค่อยขึ้นมาให้กรอก"): ตารางเดิมอยู่ใน pop up · fxGo โชว์เฉพาะแถวของเรื่องที่กด
+     * แถวอื่นยังอยู่ (ซ่อน) พร้อมค่าเดิม → fxSave อ่านครบทุกช่อง ไม่ลบค่าเรื่องอื่นที่บันทึกคู่กัน (อ.5+เชื่อมท่อ = N4F · น้ำ+ไฟ = CMX) */
+    return '<div id="fx-ed" class="fx-mod" hidden><div class="fx-box" role="dialog" aria-modal="true" aria-labelledby="fx-ttl"><div class="fx-mh"><b id="fx-ttl">แก้ปัจจัยของไซต์นี้</b><button type="button" id="fx-x" aria-label="ปิด">✕</button></div>' +
+      '<table class="n4tb"><tbody>' +
       row("a5", fxSel("fx-a5", FX_ST.a5, a5.s, no4) + " " + fxDate("fx-a5d", a5.d, no4), (a5.s ? "" : src ? "ตอนนี้ใช้ค่าจาก" + src + " · " : "") + (n4note || "ผ่านแล้วใส่วันผ่านตรวจ 100%")) +
       row("pipe", fxSel("fx-pp", FX_ST.pipe, pp.s, no4) + fxTwo("fx-pp", pp, no4), from4("pipe", f4.pipe) + (n4note || "ยื่นแล้ว ใส่วันยื่น · ได้แล้ว ใส่วันได้ (+วันยื่น จะเห็นว่าใช้จริงกี่วัน)")) +
       row("road", fxSel("fx-rd", FX_ST.gst, rd.s, !can.rd) + fxTwo("fx-rd", rd, !can.rd) + " " + fxSel("fx-rda", [["", "— หน่วยงาน —"]].concat(G.AGENCIES.map(function (a) { return [a, a]; })), rd.ag, !can.rd),
@@ -1826,7 +1832,7 @@ function planCalc_(SITES, RECS) {
       row("water", fxSel("fx-ws", FX_ST.gst, cx.w.s, !can.cmx) + fxTwo("fx-w", cx.w, !can.cmx), can.cmx ? "แผน: ได้ภายใน 30 วันหลังยื่น" : "ไม่มีสิทธิ์แก้") +
       row("elec", fxSel("fx-es", FX_ST.gst, cx.e.s, !can.cmx) + fxTwo("fx-e", cx.e, !can.cmx), can.cmx ? "น้ำกับไฟบันทึกคู่กัน — ต้องเลือกทั้ง 2 เรื่อง" : "ไม่มีสิทธิ์แก้") +
       row("pre", '<button type="button" id="fx-gopre">ไปที่ตาราง Pre-con</button>', "กรอกที่ตารางด้านล่าง: ติ๊ก \"Pre-con\" หัวตาราง → ใส่แผน Pre-con → ติ๊กวันทำจริง · แถบนี้เทียบแผนจบกับวันเสร็จจริงให้เอง") +
-      "</tbody></table><div style=\"display:flex;gap:10px;align-items:center;margin-top:6px\"><button type=\"button\" id=\"fx-save\">บันทึก</button><span class=\"n4s\" id=\"fx-msg\">ใส่วันยื่น + วันได้ → ชิปด้านบนบอกว่าใช้จริงกี่วัน เทียบแผน ทันหรือช้า และวันเปิดที่ทำได้คำนวณใหม่</span></div></details>";
+      '</tbody></table><div class="fx-mf">' + (ro ? "" : '<button type="button" id="fx-save">บันทึก</button>') + '<button type="button" id="fx-cancel">' + (ro ? "ปิด" : "ยกเลิก") + '</button><span class="n4s" id="fx-msg">' + (ro ? "ดูได้อย่างเดียว — ไม่มีสิทธิ์แก้เรื่องนี้" : "บันทึกแล้ว วันเปิดที่ทำได้คำนวณใหม่ทันที ทั้งแท็บนี้และแท็บ Grand Opening") + "</span></div></div></div>";
   }
   function fxVal(sr, id) { var e = sr.getElementById(id); return e && !e.disabled ? String(e.value || "").trim() : null; }
   function fxSave(sr, code) {
@@ -1861,7 +1867,7 @@ function planCalc_(SITES, RECS) {
     if (!live()) return say("โหมดนี้ไม่ได้ต่อเซิร์ฟเวอร์ — บันทึกไม่ได้", true);
     say("… กำลังบันทึก");
     jobs.reduce(function (p, j) { return p.then(function () { return T.saveNote(j[0], j[1]); }); }, Promise.resolve())
-      .then(function () { ST.fxOpen = true; ST.fxMsg = "✓ บันทึกแล้ว · คำนวณวันใหม่แล้ว"; fxPaint(true); }, function (e) { say("บันทึกไม่สำเร็จ: " + ((e && e.message) || e), true); });
+      .then(function () { ST.fxK = null; ST.fxMsg = "✓ บันทึกแล้ว · คำนวณวันเปิดใหม่แล้ว"; fxPaint(true); }, function (e) { say("บันทึกไม่สำเร็จ: " + ((e && e.message) || e), true); });
   }
   /** วาด/ซ่อมแถบในหน้าไซต์ต้นฉบับ (ต้นฉบับวาดหน้าใหม่ได้ตลอด → ตรวจทุก 400 ms ระหว่างเปิดหน้าไซต์) */
   function fxPaint(force) {
@@ -1878,10 +1884,13 @@ function planCalc_(SITES, RECS) {
       var ed = sr.getElementById("fx-ed"); if (ed) ed.remove();
       var eh = fxEdHtml(ST.pmSite);
       if (eh) { hd.insertAdjacentHTML("beforeend", eh); ed = sr.getElementById("fx-ed");
-        ed.addEventListener("toggle", function () { ST.fxOpen = ed.open; });
-        sr.getElementById("fx-save").onclick = function () { fxSave(sr, ST.pmSite); };
-        sr.getElementById("fx-gopre").onclick = function () { var pc = sr.getElementById("pm-pre"); if (pc) { var l = pc.closest("label") || pc; l.scrollIntoView({ block: "center", behavior: "smooth" }); fxFlash(l); } };
-        if (ST.fxMsg) { var m = sr.getElementById("fx-msg"); m.textContent = ST.fxMsg; m.className = "n4s ok"; ST.fxMsg = ""; } }
+        var sv = sr.getElementById("fx-save"); if (sv) sv.onclick = function () { fxSave(sr, ST.pmSite); };
+        sr.getElementById("fx-x").onclick = sr.getElementById("fx-cancel").onclick = function () { fxClose(sr); };
+        ed.onclick = function (ev) { if (ev.target === ed) fxClose(sr); };
+        ed.onkeydown = function (ev) { if (ev.key === "Escape") fxClose(sr); };
+        sr.getElementById("fx-gopre").onclick = function () { fxClose(sr); var pc = sr.getElementById("pm-pre"); if (pc) { var l = pc.closest("label") || pc; l.scrollIntoView({ block: "center", behavior: "smooth" }); fxFlash(l); } };
+        if (ST.fxK) fxGo(sr, ST.fxK); }
+      if (ST.fxMsg) { b.insertAdjacentHTML("beforeend", '<div class="fx-done">' + esc(ST.fxMsg) + "</div>"); ST.fxMsg = ""; var dn = b.lastElementChild; setTimeout(function () { if (dn.parentNode) dn.remove(); }, 5000); }
     } else if (hd.lastElementChild !== sr.getElementById("fx-ed") && sr.getElementById("fx-ed")) hd.appendChild(sr.getElementById("fx-ed"));
   }
   /* ---- ความคืบหน้าจริงจาก CJX Inspect (22 ธ.ค. 69 จี "เอา Progress จริงจากใน Inspect มาใส่") ----
@@ -1997,14 +2006,18 @@ function planCalc_(SITES, RECS) {
     });
   }
   function fxFlash(el) { el.style.transition = "background .6s"; el.style.background = "#FFF3B0"; setTimeout(function () { el.style.background = ""; }, 1200); }
-  /** กดชิป → เปิดช่องกรอก เลื่อนไปแถวเรื่องนั้น โฟกัสช่องสถานะ (ไม่มีสิทธิ์แก้ = ไม่มีช่องกรอก ไม่ทำอะไร) */
+  /** กดชิป → pop up ของเรื่องนั้น (น้ำ/ไฟ บันทึกคู่กัน = โชว์ทั้ง 2 แถว) · ไม่มีตัวตรวจวันปัก/สิทธิ์ = ไม่มี pop up */
+  var FX_NAME = { a5: "ตรวจ อ.5", pipe: "เชื่อมท่อ", road: "เชื่อมทาง", water: "ขยายเขตประปา + ไฟฟ้า", elec: "ขยายเขตประปา + ไฟฟ้า", pre: "Pre-con" };
   function fxGo(sr, k) {
     var ed = sr.getElementById("fx-ed"); if (!ed) return;
-    ed.open = true; ST.fxOpen = true;
-    var tr = ed.querySelector('tr[data-k="' + k + '"]'); if (!tr) return;
-    tr.scrollIntoView({ block: "center", behavior: "smooth" }); fxFlash(tr);
-    var f = tr.querySelector("select:not([disabled]),button"); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* โฟกัสไม่ได้ไม่เป็นไร */ }
+    var show = k === "water" || k === "elec" ? ["water", "elec"] : [k];
+    ed.querySelectorAll("tr[data-k]").forEach(function (tr) { tr.hidden = show.indexOf(tr.getAttribute("data-k")) < 0; });
+    var t = sr.getElementById("fx-ttl"); if (t) t.textContent = (FX_NAME[k] || "แก้ปัจจัย") + " · " + ((sites().filter(function (x) { return x.code === ST.pmSite; })[0] || {}).name || ST.pmSite);
+    var sv = sr.getElementById("fx-save"); if (sv) sv.hidden = k === "pre";
+    var was = ed.hidden; ed.hidden = false; ST.fxK = k;
+    if (was) { var f = ed.querySelector("tr:not([hidden]) select:not([disabled]), tr:not([hidden]) button, #fx-cancel"); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* โฟกัสไม่ได้ไม่เป็นไร */ } }
   }
+  function fxClose(sr) { var ed = sr.getElementById("fx-ed"); if (ed) ed.hidden = true; ST.fxK = null; var m = sr.getElementById("fx-msg"); if (m) m.className = "n4s"; }
   var fxGen = 0;
   function fxSig() { var g = gas(); return fxGen + ":" + (g ? g.st + (g.res || []).length : "-"); }
   var fxRun = 0;
