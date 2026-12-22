@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=111251" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=112118" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -13172,12 +13172,22 @@ function planCalc_(SITES, RECS) {
   }
 
   /* ---- รายการไซต์ = ผลตัวตรวจวันปัก (ปักแล้ว · ไม่ยกเลิก) ---- */
+  var OPENED_KEEP = 60;   // [คิดเอง 22 ธ.ค.] เปิดแล้วไม่เกิน 60 วัน + มีข้อมูลแผน → ยังอยู่ในแท็บ (ต้นฉบับ: Admin ลบไซต์เอง)
   function sites() {
     var g = gas(), td = today(), out = [];
     ((g && g.res) || []).forEach(function (r) {
       if (!r.pin) return;
       var plan = C.planOf(r.pin), d = ST.ix[r.code] || {};
       out.push({ code: r.code, name: r.name, pin: r.pin, prm: (g.prm || {})[r.code] || "", prov: (g.prov || {})[r.code] || "", chk: r, plan: plan, data: d, sum: C.summary(plan, d, td) });
+    });
+    /* สาขาที่เปิดแล้ว (หลุดจากรายการปัก) — Plan Maker ต้นฉบับยังแสดงอยู่ → แสดงต่อถ้ามีข้อมูลแผนใน PLAN_Data และเปิดไม่เกิน OPENED_KEEP วัน · วันปัก = วันเปิดจริง (22 ธ.ค.) */
+    var seen = {}; out.forEach(function (x) { seen[x.code] = 1; });
+    var lim = (function () { var d = new Date(td + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - OPENED_KEEP); return d.toISOString().slice(0, 10); })();
+    (((g && g.model) || {}).opened_list || []).forEach(function (o) {
+      var op = String((o && o.open) || "").slice(0, 10);
+      if (!o || !o.code || seen[o.code] || !ST.ix[o.code] || !/^\d{4}-\d{2}-\d{2}$/.test(op) || op < lim) return;
+      seen[o.code] = 1; var plan = C.planOf(op), d = ST.ix[o.code];
+      out.push({ code: o.code, name: o.name || o.code, pin: op, opened: true, prm: (g.prm || {})[o.code] || "", prov: (g.prov || {})[o.code] || "", chk: { status: "ok", opened: true }, plan: plan, data: d, sum: C.summary(plan, d, td) });
     });
     return out.sort(function (a, b) { return a.pin < b.pin ? -1 : a.pin > b.pin ? 1 : a.code < b.code ? -1 : 1; });
   }
@@ -13933,13 +13943,15 @@ function planCalc_(SITES, RECS) {
     if (d0.insp !== undefined) f.insp = { insp: String(d0.insp || "").split(",").filter(Boolean), nochk: false, hid: {}, marks: [] };
     var pre = C.preOf(d);
     if (pre.some(function (p) { return p.start; })) { var st0 = pmStart(s); f.pre3 = pre.map(function (p) { var a = (d[p.t] || {}).act, o = { id: "pre" + p.t, name: p.name, s: p.start ? C.diffIso(st0, p.start) + 1 : 1, d: p.d, std: null, reason: "", note: "" }; if (a) o.act = ser(a); return o; }); }
-    return { m: "", f: f, rev: PM_REV[s.code] || 1, at: lastUpd(s.code) };
+    return { m: "", f: f, rev: PM_REV[s.code] || 1, at: pmAt(lastUpd(s.code)) };
   }
   /** วันที่ 1 ของแผนตามสูตรต้นฉบับ (= วันเริ่มตอกเสาเข็ม · เลื่อนก่อนถ้าคร่อมหยุดปีใหม่) · ใช้แปลงวัน Pre-con ↔ เลขวันของหน้าต้นฉบับ */
   function pmStart(s) {
     try { var A = window.PMPlanCalc && window.PMPlanCalc([{ id: s.code, n: s.name || s.code, c: s.prm || "", h: C.addIso(s.pin, -6), a: [] }], {}), r = A && A.editRows(s.code).filter(function (v) { return v.key === "t22"; })[0]; if (r && C.isIso(r.start)) return r.start; } catch (e) {}
     return C.addIso(s.pin, -45);
   }
+  /** เวลาในชีต "YYYY-MM-DD HH:mm(:ss)" → รูปแบบต้นฉบับ "dd/MM/yyyy HH:mm:ss" (ไม่งั้น Last update / History ขึ้น "-") */
+  function pmAt(v) { var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(v || "")); return m ? m[3] + "/" + m[2] + "/" + m[1] + " " + m[4] + ":" + m[5] + ":" + (m[6] || "00") : String(v || ""); }
   function pmPlans() { var o = {}; sites().forEach(function (s) { o[s.code] = pmRec(s); }); return o; }
   /** แปลง patch ของหน้าต้นฉบับ → แถว [t, kind, value] ของ PLAN_Data · แผนหลัก/งานเพิ่ม = no */
   function pmRows(s, patch) {
@@ -13993,7 +14005,7 @@ function planCalc_(SITES, RECS) {
         if (!j || !j.ok || !Array.isArray(j.rows)) throw new Error("INVALID: " + ((j && j.error) || "โหลดประวัติไม่ได้"));
         var js = function (kind, v) { return kind === "act" || kind === "pln" ? JSON.stringify({ act: C.days(v).map(C.isoSerial), off: [] }) : JSON.stringify(v || ""); };
         return j.rows.map(function (r) { var key = r.t === "0" ? ({ note: "notes", con: "contact", prc: "preCon", insp: "insp" }[r.kind] || r.kind) : r.kind + r.t;
-          return { at: r.at, who: r.who, admin: false, key: key, old: r.old ? js(r.kind, r.old) : "", now: r.val ? js(r.kind, r.val) : "" }; });
+          return { at: pmAt(r.at), who: r.who, admin: false, key: key, old: r.old ? js(r.kind, r.old) : "", now: r.val ? js(r.kind, r.val) : "" }; });
       });
     },
     pmVersions: function () { return Promise.resolve([]); },
