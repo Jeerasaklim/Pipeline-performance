@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=140032" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=141415" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -14310,10 +14310,17 @@ function planCalc_(SITES, RECS) {
       '<div class="fx-row" style="top:0;height:32px"><span class="fx-v" style="left:' + x(td) + ';border-color:#D3202F;border-left-style:dashed"><i style="color:#D3202F">วันนี้</i></span>' +
       '<span class="fx-v" style="left:' + x(r.pin) + ';border-color:#194793"><i style="color:#194793">ปัก ' + fxDm(r.pin) + "</i></span></div></div>";
   }
+  /* 22 ธ.ค. (จี "ไม่เห็นมีอะไรให้กรอก"): ไซต์ที่เปิดร้านแล้ว ไม่อยู่ในตัวตรวจวันปัก → บอกตรง ๆ ว่าเปิดแล้ววันไหน ไม่ใช่ "ยกเลิก / ไม่มีข้อมูล" */
+  function fxNoRes(g, code) {
+    var op = ((g.model && g.model.opened_list) || []).filter(function (o) { return o.code === code; })[0];
+    if (op) return "เปิดร้านแล้ว" + (op.open ? " " + fxDm(op.open) : "") + " · ไม่ต้องตรวจวันปัก";
+    if (g.ov && g.ov.cancelled && g.ov.cancelled[code]) return "ไซต์นี้ถูกยกเลิกในแท็บ Grand Opening · ไม่ต้องตรวจวันปัก";
+    return "ไซต์นี้ยังไม่มีวันปักในแท็บ Grand Opening · ตรวจวันปักไม่ได้";
+  }
   function fxBarHtml(code) {
     var G = window.GoCheck, r = G && G.result(code), f = r && G.factors(code, today());
     var h = '<b class="n4h">ประเด็นที่ต้องติดตามจาก น.4</b>';
-    if (!r || !f) { var g = gas(); return h + '<span class="n4c un"><span>' + (g && g.st === "ok" ? "ไซต์นี้ไม่อยู่ในรายการตรวจวันปัก (ยกเลิก / ไม่มีข้อมูล)" : "กำลังโหลดตัวตรวจวันปัก…") + "</span></span>"; }
+    if (!r || !f) { var g = gas(); return h + '<span class="n4c un"><span>' + (g && g.st === "ok" ? fxNoRes(g, code) : "กำลังโหลดตัวตรวจวันปัก…") + "</span></span>"; }
     var a5 = f.filter(function (x) { return x.k === "a5"; }), rest = f.filter(function (x) { return x.k !== "a5"; }), of = function (s) { return rest.filter(function (x) { return x.st === s; }); };
     h += a5.concat(of("y"), of("u"), of("ok"), of("n")).map(fxChip).join("");
     var slow = (r.slow || []).slice(0, 2).map(function (s) { return s.name; }).join(" · ");
