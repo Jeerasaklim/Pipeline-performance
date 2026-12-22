@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=112118" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=112518" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -13172,7 +13172,7 @@ function planCalc_(SITES, RECS) {
   }
 
   /* ---- รายการไซต์ = ผลตัวตรวจวันปัก (ปักแล้ว · ไม่ยกเลิก) ---- */
-  var OPENED_KEEP = 60;   // [คิดเอง 22 ธ.ค.] เปิดแล้วไม่เกิน 60 วัน + มีข้อมูลแผน → ยังอยู่ในแท็บ (ต้นฉบับ: Admin ลบไซต์เอง)
+  var OPENED_KEEP = 60, OPENED_SHOW = 21;   // [คิดเอง 22 ธ.ค.] เปิดแล้ว: ทุกสาขาอยู่ต่อ 21 วัน · ที่มีข้อมูลแผนอยู่ต่อ 60 วัน (ต้นฉบับ: รายชื่อตายตัว 88 ไซต์ Admin ลบเอง — ณ 22 ธ.ค. แสดงที่เปิด 3–19 ธ.ค.)
   function sites() {
     var g = gas(), td = today(), out = [];
     ((g && g.res) || []).forEach(function (r) {
@@ -13180,13 +13180,13 @@ function planCalc_(SITES, RECS) {
       var plan = C.planOf(r.pin), d = ST.ix[r.code] || {};
       out.push({ code: r.code, name: r.name, pin: r.pin, prm: (g.prm || {})[r.code] || "", prov: (g.prov || {})[r.code] || "", chk: r, plan: plan, data: d, sum: C.summary(plan, d, td) });
     });
-    /* สาขาที่เปิดแล้ว (หลุดจากรายการปัก) — Plan Maker ต้นฉบับยังแสดงอยู่ → แสดงต่อถ้ามีข้อมูลแผนใน PLAN_Data และเปิดไม่เกิน OPENED_KEEP วัน · วันปัก = วันเปิดจริง (22 ธ.ค.) */
+    /* สาขาที่เปิดแล้ว (หลุดจากรายการปัก) — Plan Maker ต้นฉบับยังแสดงอยู่ → แสดงต่อ OPENED_SHOW วัน (มีข้อมูลแผน = OPENED_KEEP วัน) · วันปัก = วันเปิดจริง (22 ธ.ค.) */
     var seen = {}; out.forEach(function (x) { seen[x.code] = 1; });
-    var lim = (function () { var d = new Date(td + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - OPENED_KEEP); return d.toISOString().slice(0, 10); })();
+    var back = function (n) { var d = new Date(td + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); }, lim = back(OPENED_KEEP), lim2 = back(OPENED_SHOW);
     (((g && g.model) || {}).opened_list || []).forEach(function (o) {
       var op = String((o && o.open) || "").slice(0, 10);
-      if (!o || !o.code || seen[o.code] || !ST.ix[o.code] || !/^\d{4}-\d{2}-\d{2}$/.test(op) || op < lim) return;
-      seen[o.code] = 1; var plan = C.planOf(op), d = ST.ix[o.code];
+      if (!o || !o.code || seen[o.code] || !/^\d{4}-\d{2}-\d{2}$/.test(op) || op > td || op < (ST.ix[o.code] ? lim : lim2)) return;
+      seen[o.code] = 1; var plan = C.planOf(op), d = ST.ix[o.code] || {};
       out.push({ code: o.code, name: o.name || o.code, pin: op, opened: true, prm: (g.prm || {})[o.code] || "", prov: (g.prov || {})[o.code] || "", chk: { status: "ok", opened: true }, plan: plan, data: d, sum: C.summary(plan, d, td) });
     });
     return out.sort(function (a, b) { return a.pin < b.pin ? -1 : a.pin > b.pin ? 1 : a.code < b.code ? -1 : 1; });
