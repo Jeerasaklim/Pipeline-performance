@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=115851" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=134614" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -6239,6 +6239,47 @@ setTimeout(applyBoard,300);
     return m && AGENCIES.indexOf(m[3]) >= 0 ? { s: m[1], d: m[2], ag: m[3] } : null;
   }
   function fmtRd(o) { return o.s === "no" ? "no" : o.s + "@" + o.d + "|" + o.ag; }
+  /* ---- N4F: ตรวจ อ.5 / เชื่อมท่อ (แถบปัจจัยเลื่อนวัน 22 ธ.ค. 69 · DESIGN_แถบปัจจัยเลื่อนวัน_2026-12-22.md)
+   * "a5:<no|need|got@วัน>;pipe:<no|need|sub@วัน|got@วัน>" แต่ละเรื่องไม่ใส่ = ยังไม่ระบุ · ผิดรูปแบบส่วนใดส่วนหนึ่ง = null ทั้งค่า */
+  function parseN4f(str) {
+    const out = { a5: null, pipe: null }, s = String(str == null ? "" : str).trim(); let ok = true;
+    if (s) s.split(";").forEach(t => {
+      const m = /^(a5|pipe):(no|need|sub|got)(?:@(\d{4}-\d{2}-\d{2}))?$/.exec(t.trim());
+      if (!m || (m[1] === "a5" && m[2] === "sub") || ((m[2] === "sub" || m[2] === "got") !== !!m[3]) || out[m[1]]) { ok = false; return; }
+      out[m[1]] = { s: m[2], d: m[3] || "" };
+    });
+    return ok ? out : null;
+  }
+  function fmtN4f(o) { return ["a5", "pipe"].filter(k => o && o[k] && o[k].s).map(k => k + ":" + o[k].s + (o[k].d && (o[k].s === "sub" || o[k].s === "got") ? "@" + o[k].d : "")).join(";"); }
+  /* ---- แผนงานก่อสร้าง (PLAN_Data · CPlanTab ส่งเข้าผ่าน GoCheckTab.setPlan): Pre-con งาน 1–3 · งานหลัก t ≥ 21 ---- */
+  const ISO = /^\d{4}-\d{2}-\d{2}$/;
+  function actsOf(v) { return String(v || "").split(",").map(x => x.trim()).filter(x => ISO.test(x)).sort(); }
+  /** Pre-con: ครบจำนวนวันตามแผนทุกงาน = เสร็จ (วันทำวันสุดท้าย) · มีวันทำ = เริ่มแล้ว · ไม่มีแผน/วันทำเลย = null */
+  function preconOf(code, D) {
+    const d = (D.plan || {})[code]; if (!d) return null;
+    const ts = [1, 2, 3].map(t => { const r = d[t] || {}, v = String(r.pre || "").split(","), ok = ISO.test(v[0]) && +v[1] >= 1;
+      return { plan: ok, s: ok ? v[0] : "", n: ok ? +v[1] : 0, a: actsOf(r.act) }; }).filter(x => x.plan || x.a.length);
+    if (!ts.length) return null;
+    const all = [].concat.apply([], ts.map(x => x.a)).sort();
+    const planEnd = ts.filter(x => x.plan).map(x => PakCalc.addIso(x.s, x.n - 1)).sort().pop() || "";
+    const done = ts.every(x => x.a.length && (!x.plan || x.a.length >= x.n)) ? all[all.length - 1] : "";
+    return { first: all[0] || "", done: done, planEnd: planEnd };
+  }
+  function buildStartOf(code, D) {
+    const d = (D.plan || {})[code]; if (!d) return "";
+    return [].concat.apply([], Object.keys(d).filter(t => /^\d+$/.test(t) && +t >= 21).map(t => actsOf(d[t].act))).sort()[0] || "";
+  }
+  /** ตรวจ อ.5 ลำดับแหล่ง: กรอก (N4F) > "การตรวจ" ในแผนงานของ CM (insp) > บันทึกรัฐกิจ > ไม่รู้ · lv = ขั้นในโมเดลที่เปิด */
+  const INSP_LV = { reg80: "a5_80", cert80: "a5_80", reg90: "a5_90", cert90: "a5_90", a5: "a5_100" };
+  function a5Of(code, D, f4) {
+    const p0 = ((D.plan || {})[code] || {})["0"], hasI = !!p0 && Object.prototype.hasOwnProperty.call(p0, "insp");
+    const lv = hasI ? String(p0.insp || "").split(",").map(k => INSP_LV[k]).filter((x, i, a) => x && a.indexOf(x) === i) : ["a5_100"];
+    if (f4 && f4.a5) return { s: f4.a5.s, d: f4.a5.d, src: "กรอกในแอป", lv: lv.length ? lv : ["a5_100"] };
+    if (hasI) return { s: lv.length ? "need" : "no", d: "", src: "การตรวจในแผนงาน", lv: lv };
+    const n4 = D.n4 && D.n4[code];
+    if (n4 && n4.a5) return { s: n4.a5 === "ไม่ใช่" ? "no" : "need", d: "", src: "บันทึกรัฐกิจ", lv: lv };
+    return { s: "", d: "", src: "", lv: lv };
+  }
 
   /* ---- บันทึกรัฐกิจ (GAS getGrLog: rows = [code, ts, typeIdx, D, E, F, G, H, I, J, K, L, M]) ----
    * pile / demod: งาน "กรอกฟอร์ม น.4" แถวล่าสุด คอลัมน์ D–E · regex คัดจาก CJX-OS apps/pipeline/build-local-extra.cjs (n4X) — เช็กคำปฏิเสธก่อน
@@ -6303,8 +6344,9 @@ setTimeout(applyBoard,300);
     if (!put(done, "uttmp", reg[REG.uttmp])) put(start, "uttmp", reg[REG.utreq]);
     put(done, "wperm", reg[REG.wperm]); put(done, "eperm", reg[REG.eperm]);
     if (!put(done, "hreg", reg[REG.hreg])) put(start, "hreg", reg[REG.hreq]);
-    put(done, "clr", con[CON_PRECON_DONE]);
-    if (!put(done, "build", con[CON_STORE])) put(start, "build", con[CON_LAYOUT]);
+    const pc = preconOf(code, D);   // Pre-con จากแผนงาน ใช้เมื่อชีต Construction ยังไม่มีวัน
+    if (!put(done, "clr", con[CON_PRECON_DONE]) && pc) { if (!put(done, "clr", pc.done)) put(start, "clr", pc.first); }
+    if (!put(done, "build", con[CON_STORE]) && !put(start, "build", con[CON_LAYOUT])) put(start, "build", buildStartOf(code, D));
     if (String(ix.prov[code] || "").indexOf("กรุงเทพ") >= 0) fs.f_bkk = true;
     // แท็บงานทะเบียนว่าง: ข้อมูลสด 18 ธ.ค. 69 สาขาใน Grand Opening 284 สาขา มีวันในแท็บแทบไม่มี (ได้น้ำ-ไฟชั่วคราว 0 · ทะเบียนบ้าน 0–1)
     //   → ขั้นที่ "ถึงเวลาต้องเริ่มแล้ว" แต่ไม่มีวัน = ไม่รู้ (❔ ไม่ดันวัน) · ยังไม่ถึงเวลา = คิดตามแผนปกติ — ตัดสินใน checkOne (ต้องรู้วันเริ่มตามแผนก่อน)
@@ -6329,15 +6371,33 @@ setTimeout(applyBoard,300);
     if (!rd) { skip.roadok = true; unknown.push({ key: "roadok", what: "ทางเชื่อม ยังไม่มีคนกรอก", who: "หัวหน้า/แอดมิน (ยังไม่มี role รัฐกิจ)" }); }
     else if (rd.s === "no") { skip.road = true; skip.roadok = true; }
     else { if (ROAD_SLOW[rd.ag]) fs.f_road = true; put(rd.s === "got" ? done : start, "roadok", rd.d); }
+    // เชื่อมท่อ (N4F pipe) = ขั้น "แบบเชื่อมทาง / เชื่อมท่อ" + "หน่วยงานอนุมัติ" ของโมเดลชุดเดียวกับทางเชื่อม · เสร็จเมื่อได้ครบทุกเรื่อง
+    const f4 = parseN4f((ov.n4f || {})[code]) || { a5: null, pipe: null }, pp = f4.pipe;
+    if (pp && pp.s !== "no" && rd) {
+      const parts = [pp].concat(rd.s === "no" ? [] : [rd]);
+      delete skip.road; delete skip.roadok; delete done.roadok; delete start.roadok;
+      if (parts.every(p => p.s === "got")) put(done, "roadok", parts.map(p => p.d).sort().pop());
+      else put(start, "roadok", parts.filter(p => p.s === "sub" || p.s === "got").map(p => p.d).sort()[0] || "");
+    }
     // คำตอบ น.4
     const n4 = D.n4 && D.n4[code];
     if (n4) { if (n4.pile === "เสาเข็มเจาะ") fs.f_bored = true; if (n4.demod === "ต้องมี") fs.f_demo = true; }
     else if (done.build == null) unknown.push({ key: "n4", what: D.n4err ? "โหลดบันทึกรัฐกิจไม่ได้" : (D.n4 ? "ไม่มีบันทึก น.4 ในถัง" : "กำลังโหลดบันทึกรัฐกิจ"), who: "รัฐกิจ" });
-    const a5 = n4 ? n4.a5 || "" : "";
-    fs[a5 === "ไม่ใช่" ? "a5_none" : "a5_100"] = true;
-    // ตรวจ อ.5 ไม่เลื่อนวันเปิด (แบบข้อ 5.3): ถังไม่มีวันตรวจจริง → ไม่ใส่ในเส้นวิกฤต (ไม่งั้นร้านเสร็จแล้วจะถูกดันตรวจรอบ 100% เริ่มวันนี้) · แสดงเป็น "ต้องเสร็จภายใน" แยก (a5by)
+    // ตรวจ อ.5: ต้องตรวจ + ก่อสร้างยังไม่เสร็จ = เปิดขั้น อ.5 (เส้นตาย D-18/-15/-8 อยู่ในช่วงก่อสร้าง) · ร้านเสร็จแล้วไม่มีวันผ่าน = ❔ ถาม (ถังไม่มีวันตรวจจริง ห้ามดันเอง)
+    //   ไม่รู้ = แบบเดิม: คิดเผื่อว่าตรวจ ไม่ใส่ในเส้นวิกฤต (แบบข้อ 5.3) · แสดง "ต้องเสร็จภายใน" (a5by)
+    const a5o = a5Of(code, D, f4), A5S = { a5_80: "a5a", a5_90: "a5b", a5_100: "a5c" };
     skip.a5a = skip.a5b = skip.a5c = true;
+    if (a5o.s === "no") fs.a5_none = true;
+    else if (!a5o.s) fs.a5_100 = true;
+    else {
+      a5o.lv.forEach(l => { fs[l] = true; });
+      if (a5o.s === "got") a5o.lv.forEach(l => { delete skip[A5S[l]]; put(done, A5S[l], a5o.d); });
+      else if (done.build == null) a5o.lv.forEach(l => { delete skip[A5S[l]]; });
+      else unknown.push({ key: "a5", what: "ตรวจ อ.5 ผ่านหรือยัง (ร้านเสร็จแล้ว)", who: "CM / แอดมินก่อสร้าง" });
+    }
+    const a5 = a5o.s === "no" ? "ไม่ใช่" : a5o.s ? "ใช่" : "";
     facts.push({ key: "a5", v: a5 });
+    facts.push({ key: "fx", v: { cx: cx, rd: rd, f4: f4, pc: pc, a5: a5o } });
     return { input: { now: 0, done: done, start: start, skip: skip, fs: fs }, unknown: unknown, facts: facts, regMiss: regMiss };
   }
 
@@ -6377,7 +6437,8 @@ setTimeout(applyBoard,300);
     const late = status === "x" ? PakCalc.diffIso(pin, feas) : 0;
     const a5 = (q.facts.find(f => f.key === "a5") || {}).v;
     const res = { code: code, name: name || "", pin: pin, feas: feas, raw: raw, late: late, status: status, slow: slow, unknown: unknown,
-      a5: a5, a5by: a5 === "ไม่ใช่" ? "" : PakCalc.addIso(pin || feas, -8), fs: inp.fs, R: R, input: inp };
+      a5: a5, a5by: a5 === "ไม่ใช่" ? "" : PakCalc.addIso(pin || feas, -8), fs: inp.fs, R: R, input: inp,
+      fx: (q.facts.find(f => f.key === "fx") || {}).v || {} };
     CACHE[code] = res; return res;
   }
 
@@ -6402,12 +6463,38 @@ setTimeout(applyBoard,300);
   /** มีคำตอบขยายเขต (CMX:) ที่อ่านได้แล้วไหม — กล่อง Suggest ปัก3 · อ่านจาก overlay ของ evaluate() ล่าสุด */
   function cmxSet(code) { return !!parseCmx(CMX_SET[code]); }
   function result(code) { return CACHE[code] || null; }
+  /** ชิปแถบ "ประเด็นที่ต้องติดตามจาก น.4" (แบบต้นฉบับ Plan Maker) + Pre-con — อ่านจากผล evaluate() ล่าสุด
+   * st: y = ต้องทำ/ยังไม่จบ · n = ไม่ต้อง · ok = ได้แล้ว/ผ่านแล้ว · u = ยังไม่ระบุ · t = รายละเอียด · add = ผลต่อวัน (ข้อความ) · late = Pre-con ช้ากี่วัน */
+  function factors(code, todayIso) {
+    const r = CACHE[code]; if (!r) return null;
+    const x = r.fx || {}, R = r.R || {}, dm = iso => iso ? +iso.slice(8, 10) + "/" + +iso.slice(5, 7) : "";
+    const ut = (p, step) => !p ? { st: "u", t: "" } : p.s === "no" ? { st: "n", t: "" } : p.s === "got" ? { st: "ok", t: "ได้แล้ว " + dm(p.d) } :
+      p.s === "sub" ? { st: "y", t: "ยื่นแล้ว " + dm(p.d), add: step } : { st: "y", t: "ยังไม่ยื่น", add: step };
+    const a5 = x.a5 || {}, rd = x.rd, f4 = x.f4 || {}, cx = x.cx;
+    const out = [
+      Object.assign({ k: "a5", src: a5.src || "" }, a5.s === "no" ? { st: "n", t: "" } : a5.s === "got" ? { st: "ok", t: "ผ่านแล้ว " + dm(a5.d) } :
+        a5.s === "need" ? { st: "y", t: "ต้องผ่านภายใน " + dm(r.a5by) } : { st: "u", t: r.a5by ? "ถ้าตรวจ ต้องผ่านภายใน " + dm(r.a5by) : "" }),
+      Object.assign({ k: "pipe", src: f4.pipe ? "กรอกในแอป" : "" }, ut(f4.pipe, "แบบ+อนุมัติ 14 วัน")),
+      Object.assign({ k: "road", src: rd ? "กรอกในแอป" : "" }, ut(rd, ROAD_SLOW[(rd || {}).ag] ? "+30 วัน (" + rd.ag + ")" : "แบบ+อนุมัติ 14 วัน")),
+      Object.assign({ k: "water", src: cx ? "กรอกในแอป" : "" }, ut(cx && cx.w, "ขยายเขต 30 วัน")),
+      Object.assign({ k: "elec", src: cx ? "กรอกในแอป" : "" }, ut(cx && cx.e, "ขยายเขต 30 วัน"))
+    ];
+    const pc = x.pc, t = todayIso || "";
+    if (!pc) out.push({ k: "pre", st: "u", t: "ยังไม่มีแผน/วันทำ Pre-con", src: "" });
+    else {
+      const fin = pc.done || "", late = !pc.planEnd ? 0 : fin ? Math.max(0, PakCalc.diffIso(pc.planEnd, fin)) : t > pc.planEnd ? PakCalc.diffIso(pc.planEnd, t) : 0;
+      out.push({ k: "pre", st: fin ? "ok" : "y", late: late, src: "วันทำจริงในแผนงาน",
+        t: (fin ? "เสร็จ " + dm(fin) : pc.first ? "กำลังทำ" : "ยังไม่เริ่ม") + (pc.planEnd ? " · แผนจบ " + dm(pc.planEnd) : "") + (late ? " · ช้า " + late + " วัน" : ""),
+        add: R.clr && R.clr.crit ? "อยู่บนเส้นที่ดันวันเปิด" : "" });
+    }
+    return out;
+  }
 
   /** สำเนา overlay ของตัวตรวจเอง — ห้ามแชร์ object กับ GO (โหมดร่างจะรั่วเข้าวันปักจริง) */
   function ownOverlay(ov) { ov = ov || {}; return Object.assign({}, ov, { pinned: Object.assign({}, ov.pinned || {}) }); }
   /** ปักในแอปแล้ว → แก้วันปักในสำเนาของตัวตรวจ (โหมดร่าง/วันผิดรูปแบบ = ไม่แก้) */
   function pinLocal(ov, code, v, draft) { if (draft || !ov || !/^\d{4}-\d{2}-\d{2}$/.test(String(v || ""))) return false; ov.pinned = ov.pinned || {}; ov.pinned[code] = v; return true; }
-  return { parseCmx, fmtCmx, parseRd, fmtRd, parseGrLog, inputOf, evaluate, sug, cmxSet, result, ownOverlay, pinLocal, AGENCIES };
+  return { parseCmx, fmtCmx, parseRd, fmtRd, parseN4f, fmtN4f, parseGrLog, inputOf, evaluate, sug, cmxSet, result, factors, ownOverlay, pinLocal, AGENCIES };
 });
 
 </script>
@@ -12295,7 +12382,7 @@ render();
   "use strict";
   var EDIT_ALL = { admin: 1, head_construction: 1, head_site_expansion: 1, head_site_negotiation: 1, managing_director: 1, head_business_strategy: 1 };
   var WD = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
-  var S = { st: "idle", D: null, model: null, res: [], at: "", open: "", noGas: false, err: "" };
+  var S = { st: "idle", D: null, model: null, res: [], at: "", open: "", noGas: false, err: "", plan: null, subs: [] };
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function today() { var d = new Date(Date.now() + 7 * 36e5); return d.toISOString().slice(0, 10); }   // วันไทย
@@ -12338,11 +12425,12 @@ render();
   }
   function recalc() {
     if (!S.D) return;
-    S.D._ix = null;
+    S.D._ix = null; S.D.plan = S.plan;   // แผนงานก่อสร้าง (Pre-con · การตรวจ อ.5) จาก CPlanTab — 22 ธ.ค. 69
     S.res = window.GoCheck.evaluate(S.model, S.D, today());
     applySug();
     try { if (window.GO && typeof window.GO.refresh === "function") window.GO.refresh(); } catch (e) { console.warn("[gck] GO.refresh:", e); }
     bar(); fill();
+    S.subs.forEach(function (f) { try { f(); } catch (e) { console.warn("[gck] sub:", e); } });
   }
   function start(o) {
     if (!window.GoCheck || !window.PakCalc || !window.PAK_MODEL) { console.warn("[gck] ไม่มีโมดูลตัวตรวจ/โมเดล OS — ข้าม"); return; }
@@ -12454,12 +12542,22 @@ render();
     return h + '<div style="color:#64748b">ยื่นแล้ว/ได้แล้ว ต้องใส่วัน · ทางเชื่อมต้องเลือกหน่วยงาน (กรมทางหลวง / ทางหลวงชนบท / กรมชลประทาน = +30 วัน)</div></div></details>';
   }
   function val(id) { var e = document.getElementById(id); return e ? String(e.value || "").trim() : ""; }
-  function post(key, value, done) {
-    if (window.USE_GAS_BACKEND !== true || !window.DPT_GAS_URL) { warn("⚠️ โหมดนี้บันทึกไม่ได้ (ไม่ได้ต่อเซิร์ฟเวอร์)"); return; }
+  /** แถบปัจจัยในแท็บแผนงานก่อสร้าง: บันทึก CMX: / RD: / N4F: ทางเดียวกับฟอร์มในแท็บนี้ แล้วคำนวณใหม่ทั้ง 2 แท็บ */
+  var OVK = { "CMX:": "cmx", "RD:": "rd", "N4F:": "n4f" };
+  function saveNote(key, value) {
+    var pre = /^(CMX|RD|N4F):/.exec(key || "");
+    if (!pre) return Promise.reject(new Error("ช่องนี้บันทึกไม่ได้"));
+    return new Promise(function (ok, bad) {
+      post(key, value, function () { var m = OVK[pre[0]]; S.D.ov[m] = S.D.ov[m] || {}; if (value) S.D.ov[m][key.slice(pre[0].length)] = value; else delete S.D.ov[m][key.slice(pre[0].length)]; recalc(); ok(); }, function (m) { bad(new Error(String(m).replace(/^⚠️\s*/, ""))); });
+    });
+  }
+  function post(key, value, done, fail) {
+    var say = fail || warn;
+    if (window.USE_GAS_BACKEND !== true || !window.DPT_GAS_URL) { say("⚠️ โหมดนี้บันทึกไม่ได้ (ไม่ได้ต่อเซิร์ฟเวอร์)"); return; }
     fetch(window.DPT_GAS_URL, { method: "post", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: window.DPT_ID_TOKEN, action: "note", key: key, value: value }) })
       .then(function (r) { return r.text(); })
-      .then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} if (!j) return warn("⚠️ ส่งแล้วแต่ Google ไม่ตอบผล — โหลดหน้าใหม่แล้วเช็ก"); if (!j.ok) return warn("⚠️ บันทึกไม่สำเร็จ: " + (j.error || j.err || "ไม่ทราบสาเหตุ")); done(); })
-      .catch(function (e) { warn("⚠️ ส่งไม่ถึงเซิร์ฟเวอร์ (" + ((e && e.message) || e) + ") — ลองใหม่"); });
+      .then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} if (!j) return say("⚠️ ส่งแล้วแต่ Google ไม่ตอบผล — โหลดหน้าใหม่แล้วเช็ก"); if (!j.ok) return say("⚠️ บันทึกไม่สำเร็จ: " + (j.error || j.err || "ไม่ทราบสาเหตุ")); done(); })
+      .catch(function (e) { say("⚠️ ส่งไม่ถึงเซิร์ฟเวอร์ (" + ((e && e.message) || e) + ") — ลองใหม่"); });
   }
   function wire(w, code) {
     var b1 = w.querySelector("#gck-cmx-save"), b2 = w.querySelector("#gck-rd-save");
@@ -12509,7 +12607,10 @@ render();
     var prov = {}; try { if (CE && CE.provMap && D.tabs) prov = CE.provMap(D.tabs); } catch (e) { prov = {}; }   // คอลัมน์จังหวัดในแท็บแผนงาน (แบบ Plan Maker)
     return { st: S.st, at: S.at, err: S.err, res: S.res || [], model: S.model, prm: prm, prov: prov, ov: D.ov || {}, n4: D.n4 || null };   // ov/n4 = ป้าย "ประเด็นจาก น.4" ในหน้าไซต์แผนงานก่อสร้าง
   }
-  window.GoCheckTab = { start: start, recalc: recalc, state: state };
+  window.GoCheckTab = { start: start, recalc: recalc, state: state, saveNote: saveNote,
+    setPlan: function (ix) { S.plan = ix || null; if (S.D) { try { recalc(); } catch (e) { console.warn("[gck] setPlan:", e); } } },
+    onChange: function (f) { if (typeof f === "function" && S.subs.indexOf(f) < 0) S.subs.push(f); },
+    can: function () { var ov = (S.D && S.D.ov) || {}; return { cmx: canCmx(), rd: canRd(), n4f: canCmx() && ("n4f" in ov) }; } };
 })();
 
 </script>
@@ -13134,7 +13235,7 @@ function planCalc_(SITES, RECS) {
     ST.st = "loading"; render();
     get("getPlan").then(function (j) {
       if (!j || !j.ok || !Array.isArray(j.rows)) throw new Error((j && j.error) || "เซิร์ฟเวอร์ยังไม่มี getPlan — ต้องวาง PLAN_store.gs แล้ว Deploy Apps Script เวอร์ชันใหม่");
-      ST.rows = j.rows; ST.ix = C.index(j.rows); ST.at = j.at || ""; ST.st = "ok"; useMe(j); render();
+      ST.rows = j.rows; ST.ix = C.index(j.rows); ST.at = j.at || ""; ST.st = "ok"; useMe(j); fxHook(); fxPlan(); render();
     }).catch(function (e) { ST.st = "err"; ST.err = String((e && e.message) || e); render(); });
   }
   /** me + รายชื่อ CM จาก getPlan · เซิร์ฟเวอร์เก่า (ไม่มี cms) = แก้ได้เฉพาะ admin/หัวหน้า จนกว่าจะ deploy PLAN_store.gs ใหม่ */
@@ -13839,7 +13940,7 @@ function planCalc_(SITES, RECS) {
       })();
     });
   }
-  function pmRefetch() { return get("getPlan").then(function (j) { if (!j || !j.ok || !Array.isArray(j.rows)) throw new Error((j && j.error) || "โหลดข้อมูลใหม่ไม่ได้"); ST.rows = j.rows; ST.ix = C.index(j.rows); ST.at = j.at || ""; useMe(j); }); }
+  function pmRefetch() { return get("getPlan").then(function (j) { if (!j || !j.ok || !Array.isArray(j.rows)) throw new Error((j && j.error) || "โหลดข้อมูลใหม่ไม่ได้"); ST.rows = j.rows; ST.ix = C.index(j.rows); ST.at = j.at || ""; useMe(j); fxPlan(); }); }
   /** แท่ง CP ของภาพรวม = สูตรเดียวกับต้นฉบับ (cmBase_ ใน CM.gs + planCalc_ ใน Plan.gs) — รวมหยุดปีใหม่ · วันจ่าย CP · คิดจากวันส่งมอบพื้นที่ (วันปัก − 6) */
   function pmBaseAll(list) {
     var out = {}, A = null, RECS = {}, SITES = list.map(function (s) { RECS[s.code] = pmRec(s); return { id: s.code, n: s.name || s.code, c: s.prm || "", h: C.addIso(s.pin, -6), a: [] }; });
@@ -14154,6 +14255,149 @@ function planCalc_(SITES, RECS) {
     if (!goBorrow(host)) return window.calView(o);
     var sl = document.createElement("slot"); sl.name = "gocal"; return sl;
   }
+  /* ---- แถบปัจจัยเลื่อนวัน (22 ธ.ค. 69 · DESIGN_แถบปัจจัยเลื่อนวัน_2026-12-22.md · จี "ขึ้นแดงให้เห็นก่อน แล้วทำตามที่แนะนำเลย")
+   * หน้าไซต์ต้นฉบับ: แถบชิป "ประเด็นที่ต้องติดตามจาก น.4" (คลาส/หน้าตาของต้นฉบับ) + Pre-con + แถบเวลา แผน vs ทำได้จริง + กล่องแก้ปัจจัย
+   * ค่าทุกตัวมาจากตัวตรวจวันปัก (GoCheck.factors / result) — สูตรเดียวกับแท็บ Grand Opening · บันทึกผ่าน GoCheckTab.saveNote (CMX: / RD: / N4F:)
+   * ภาพรวม: ป้ายแดง "ช้า N วัน" ข้างลิงก์ชื่อไซต์ */
+  var FX_PIPE = "<svg viewBox='0 0 24 24' width='1.15em' height='1.15em' aria-hidden='true'><path fill='#2F6FA8' d='M22 14h-2v2h-6v-3h2v-2h-2V6a2 2 0 0 0-2-2H4V2H2v8h2V8h6v3H8v2h2v5a2 2 0 0 0 2 2h8v2h2'/></svg>";
+  var FX_ROAD = "<svg viewBox='0 0 24 24' width='1.15em' height='1.15em' aria-hidden='true'><path fill='#4A5258' d='M18.1 4.8c-.1-.5-.5-.8-1-.8H13l.2 3h-2.4l.2-3H6.8c-.5 0-.9.4-1 .8l-2.7 14c-.1.6.4 1.2 1 1.2H10l.3-5h3.4l.3 5h5.8c.6 0 1.1-.6 1-1.2zM10.4 13l.2-4h2.6l.2 4z'/></svg>";   // ไอคอน Material Design Icons (Apache 2.0) ชุดเดียวกับต้นฉบับ
+  var FX_TOP = { a5: ["🔍", "ตรวจ อ.5"], pipe: [FX_PIPE, "เชื่อมท่อ"], road: [FX_ROAD, "เชื่อมทาง"], water: ["💧", "ขยายเขตประปา"], elec: ["⚡", "ขยายเขตไฟฟ้า"], pre: ["🧱", "Pre-con"] };
+  var FX_CSS = ".n4c{color:#3D3200}.n4c.ok{background:#DDF3E4;color:#0B5D2A}.n4c small{opacity:.8}.n4c.bad b,.n4c.bad span{color:#8C1420}" +
+    ".fx-res{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:2px}.fx-st{font-weight:700}.fx-st.x{color:#D3202F}.fx-st.q{color:#9A5B00}.fx-st.ok{color:#007A3D}" +
+    ".fx-tl{flex-basis:100%;position:relative;height:46px;margin:2px 0 4px;font-size:11px}.fx-row{position:absolute;left:62px;right:0;height:14px}.fx-lab{position:absolute;left:0;width:58px;color:var(--t2,#76655E)}" +
+    ".fx-bar{position:absolute;top:0;height:14px;border-radius:4px;font-size:10px;line-height:14px;color:#1F2937;white-space:nowrap;overflow:hidden;padding:0 5px;box-sizing:border-box}.fx-pl{background:#C9D6E8}.fx-ok{background:#7CC59A}.fx-late{background:#E2626E}" +
+    ".fx-v{position:absolute;top:-2px;bottom:-2px;width:0;border-left:2px solid}.fx-v i{position:absolute;bottom:-14px;left:-30px;width:60px;text-align:center;font-style:normal;white-space:nowrap}" +
+    "#fx-ed{margin-top:10px}#fx-ed summary{cursor:pointer;color:var(--blue,#1d4ed8)}#fx-ed .n4tb td{vertical-align:top;padding:5px 6px}#fx-ed .fx-in{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#fx-ed .fx-in .in{width:auto;max-width:100%}#fx-save{background:var(--blue,#1d4ed8);color:#fff;border:0;border-radius:8px;padding:6px 18px;font:inherit;font-weight:700;cursor:pointer}#fx-ed .mut{color:#76655E;font-size:.88em}";
+  var FX_ST = {
+    a5: [["", "— ยังไม่ระบุ —"], ["no", "ไม่ต้องตรวจ"], ["need", "ต้องตรวจ ยังไม่ผ่าน"], ["got", "ผ่านแล้ว"]],
+    pipe: [["", "— ยังไม่ระบุ —"], ["no", "ไม่ต้อง"], ["need", "ต้องทำ ยังไม่ยื่น"], ["sub", "ยื่นแล้ว"], ["got", "ได้แล้ว"]],
+    gst: [["", "— ยังไม่ระบุ —"], ["no", "ไม่ต้อง"], ["sub", "ยื่นแล้ว"], ["got", "ได้แล้ว"]]
+  };
+  function fxDm(iso) { return iso ? +iso.slice(8, 10) + "/" + +iso.slice(5, 7) + "/" + String(+iso.slice(0, 4) + 543).slice(2) : "—"; }
+  function fxChip(f) {
+    var T = FX_TOP[f.k], ic = '<i class="n4i">' + T[0] + "</i>", tip = esc((f.src ? "ที่มา: " + f.src : "ยังไม่มีข้อมูล") + (f.add ? " · " + f.add : ""));
+    if (f.st === "n") return '<span class="n4c n4nd" title="' + tip + '">' + ic + "<span>ไม่ต้อง" + esc(T[1]) + "</span></span>";
+    if (f.st === "u") return '<span class="n4c un" title="' + tip + '">' + ic + "<span>" + esc(T[1]) + " : " + esc(f.t || "ยังไม่ระบุ") + "</span></span>";
+    var bad = f.k === "pre" && f.late > 0;
+    return '<span class="n4c' + (bad ? " bad" : f.st === "ok" ? " ok" : "") + '" title="' + tip + '">' + ic + "<b>" + esc(f.k === "a5" && f.st === "y" ? "ต้องตรวจ อ.5" : T[1]) + "</b>" +
+      (f.t ? "<span>" + esc(f.t) + "</span>" : "") + (f.st === "y" && f.add ? "<small>· " + esc(f.add) + "</small>" : "") + "</span>";
+  }
+  /** แถบเวลา 2 เส้น: แผน (D-47 → ปัก) เทียบ ทำได้จริง (เริ่มก่อสร้างได้ → วันเปิดที่ทำได้) · เส้นวันนี้ + วันปัก */
+  function fxTimeline(r) {
+    var td = today(), R = r.R || {}, b = R.build || {};
+    var pS = C.addIso(r.pin, -47), fS = b.act != null ? C.addIso(td, b.act) : b.es != null ? C.addIso(td, b.es) : pS, fE = r.raw || r.feas;
+    var lo = [pS, fS, td].sort()[0], hi = [r.pin, fE, td].sort().pop(), span = Math.max(1, C.diffIso(lo, hi) + 2);
+    var x = function (d) { return (C.diffIso(lo, d) / span * 100).toFixed(2) + "%"; }, w = function (a, z) { return (Math.max(0.5, C.diffIso(a, z) + 1) / span * 100).toFixed(2) + "%"; };
+    var late = fE > r.pin, okEnd = late ? r.pin : fE;
+    return '<div class="fx-tl" aria-label="แผนเทียบวันที่ทำได้จริง">' +
+      '<span class="fx-lab" style="top:0">แผน</span><div class="fx-row" style="top:0"><div class="fx-bar fx-pl" style="left:' + x(pS) + ";width:" + w(pS, r.pin) + '" title="แผน ' + fxDm(pS) + " → ปัก " + fxDm(r.pin) + '">เริ่ม ' + fxDm(pS) + " → ปัก " + fxDm(r.pin) + "</div></div>" +
+      '<span class="fx-lab" style="top:18px">ทำได้จริง</span><div class="fx-row" style="top:18px">' +
+      (okEnd >= fS ? '<div class="fx-bar fx-ok" style="left:' + x(fS) + ";width:" + w(fS, okEnd) + '">เริ่มได้ ' + fxDm(fS) + (late ? "" : " → เปิดได้ " + fxDm(r.feas)) + "</div>" : "") +
+      (late ? '<div class="fx-bar fx-late" style="left:' + x(fS > r.pin ? fS : C.addIso(r.pin, 1)) + ";width:" + w(fS > r.pin ? fS : C.addIso(r.pin, 1), fE) + '" title="เลยวันปัก ' + C.diffIso(r.pin, fE) + ' วัน">เปิดได้ ' + fxDm(r.feas) + "</div>" : "") + "</div>" +
+      '<div class="fx-row" style="top:0;height:32px"><span class="fx-v" style="left:' + x(td) + ';border-color:#D3202F;border-left-style:dashed"><i style="color:#D3202F">วันนี้</i></span>' +
+      '<span class="fx-v" style="left:' + x(r.pin) + ';border-color:#194793"><i style="color:#194793">ปัก ' + fxDm(r.pin) + "</i></span></div></div>";
+  }
+  function fxBarHtml(code) {
+    var G = window.GoCheck, r = G && G.result(code), f = r && G.factors(code, today());
+    var h = '<b class="n4h">ประเด็นที่ต้องติดตามจาก น.4</b>';
+    if (!r || !f) { var g = gas(); return h + '<span class="n4c un"><span>' + (g && g.st === "ok" ? "ไซต์นี้ไม่อยู่ในรายการตรวจวันปัก (ยกเลิก / ไม่มีข้อมูล)" : "กำลังโหลดตัวตรวจวันปัก…") + "</span></span>"; }
+    var a5 = f.filter(function (x) { return x.k === "a5"; }), rest = f.filter(function (x) { return x.k !== "a5"; }), of = function (s) { return rest.filter(function (x) { return x.st === s; }); };
+    h += a5.concat(of("y"), of("u"), of("ok"), of("n")).map(fxChip).join("");
+    var slow = (r.slow || []).slice(0, 2).map(function (s) { return s.name; }).join(" · ");
+    var adds = []; if (r.fs.f_bored) adds.push("เสาเข็มเจาะ +3"); if (r.fs.f_rain) adds.push("หน้าฝน +7"); if (r.fs.f_ny) adds.push("ปีใหม่ +7"); if (r.fs.f_road) adds.push("ทางเชื่อมหน่วยงานใหญ่ +30"); if (r.fs.f_bkk) adds.push("กทม. อ.1 +15"); if (r.fs.f_util) adds.push("ขยายเขต 30 วัน");
+    var st = r.status === "x" ? '<span class="fx-st x">🔴 ทำได้จริง ' + fxDm(r.feas) + " · ช้ากว่าวันปัก " + r.late + " วัน</span>"
+      : r.status === "q" ? '<span class="fx-st q">❔ ข้อมูลยังไม่ครบ — ทำได้จริงอย่างเร็ว ' + fxDm(r.feas) + "</span>"
+      : '<span class="fx-st ok">✓ ทันวันปัก ' + fxDm(r.pin) + " (ทำได้ " + fxDm(r.feas) + ")</span>";
+    h += '<div class="fx-res">' + st + (slow ? "<span>ติด: " + esc(slow) + "</span>" : "") + (adds.length ? '<span class="mut">บวกวัน: ' + esc(adds.join(" · ")) + "</span>" : "") +
+      (r.unknown && r.unknown.length ? '<span style="color:#9A5B00">ขาด: ' + esc(r.unknown.slice(0, 3).map(function (u) { return u.what + " (" + u.who + ")"; }).join(" · ")) + "</span>" : "") + "</div>";
+    return h + fxTimeline(r);
+  }
+  function fxSel(id, opts, v, dis) { return '<select class="in" id="' + id + '"' + (dis ? " disabled" : "") + ">" + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>"; }
+  function fxDate(id, v, dis) { return '<input class="in" id="' + id + '" type="date" value="' + esc(v || "") + '"' + (dis ? " disabled" : "") + ' style="width:150px">'; }
+  function fxEdHtml(code) {
+    var G = window.GoCheck, T = window.GoCheckTab, r = G && G.result(code); if (!r || !T || !T.can || !window.DPT_ROLE) return "";
+    var can = T.can(); if (!can.cmx && !can.rd) return "";
+    var ov = (gas() || {}).ov || {}, f4 = G.parseN4f((ov.n4f || {})[code]) || { a5: null, pipe: null }, rd = G.parseRd((ov.rd || {})[code]) || { s: "", d: "", ag: "" },
+      cx = G.parseCmx((ov.cmx || {})[code]) || { w: { s: "", d: "" }, e: { s: "", d: "" } }, a5 = f4.a5 || { s: "", d: "" }, pp = f4.pipe || { s: "", d: "" };
+    var fx = r.fx || {}, src = (fx.a5 && fx.a5.src) || "";
+    var row = function (k, mid, note) { return "<tr><td class=\"n4t\"><b><i class=\"n4i\">" + FX_TOP[k][0] + "</i> " + esc(FX_TOP[k][1]) + "</b>" + (note ? '<div class="mut">' + esc(note) + "</div>" : "") + "</td><td><div class=\"fx-in\">" + mid + "</div></td></tr>"; };
+    var no4 = !can.n4f, n4note = no4 ? (can.cmx ? "รอ Deploy Apps Script เวอร์ชันใหม่ ถึงจะบันทึกเรื่องนี้ได้" : "ไม่มีสิทธิ์แก้") : "";
+    return '<details id="fx-ed"' + (ST.fxOpen ? " open" : "") + "><summary>✏️ แก้ปัจจัยของไซต์นี้ (คำนวณวันใหม่ทันที ทั้งแท็บนี้และแท็บ Grand Opening)</summary>" +
+      '<table class="n4tb"><thead><tr><th>เรื่อง</th><th>ไซต์นี้</th></tr></thead><tbody>' +
+      row("a5", fxSel("fx-a5", FX_ST.a5, a5.s, no4) + " " + fxDate("fx-a5d", a5.d, no4), (a5.s ? "" : src ? "ตอนนี้ใช้ค่าจาก" + src + " · " : "") + (n4note || "ผ่านแล้วใส่วันผ่านตรวจ 100%")) +
+      row("pipe", fxSel("fx-pp", FX_ST.pipe, pp.s, no4) + " " + fxDate("fx-ppd", pp.d, no4), n4note || "ยื่นแล้ว/ได้แล้ว ต้องใส่วัน") +
+      row("road", fxSel("fx-rd", FX_ST.gst, rd.s, !can.rd) + " " + fxDate("fx-rdd", rd.d, !can.rd) + " " + fxSel("fx-rda", [["", "— หน่วยงาน —"]].concat(G.AGENCIES.map(function (a) { return [a, a]; })), rd.ag, !can.rd),
+        can.rd ? "กรมทางหลวง / ทางหลวงชนบท / กรมชลประทาน = +30 วัน" : "แก้ได้เฉพาะหัวหน้า/แอดมิน") +
+      row("water", fxSel("fx-ws", FX_ST.gst, cx.w.s, !can.cmx) + " " + fxDate("fx-wd", cx.w.d, !can.cmx), can.cmx ? "" : "ไม่มีสิทธิ์แก้") +
+      row("elec", fxSel("fx-es", FX_ST.gst, cx.e.s, !can.cmx) + " " + fxDate("fx-eld", cx.e.d, !can.cmx), can.cmx ? "น้ำกับไฟบันทึกคู่กัน — ต้องเลือกทั้ง 2 เรื่อง" : "ไม่มีสิทธิ์แก้") +
+      "</tbody></table><div style=\"display:flex;gap:10px;align-items:center;margin-top:6px\"><button type=\"button\" id=\"fx-save\">บันทึก</button><span class=\"n4s\" id=\"fx-msg\">Pre-con คิดเองจากวันทำจริงในตารางด้านล่าง</span></div></details>";
+  }
+  function fxVal(sr, id) { var e = sr.getElementById(id); return e && !e.disabled ? String(e.value || "").trim() : null; }
+  function fxSave(sr, code) {
+    var G = window.GoCheck, T = window.GoCheckTab, can = T.can(), ov = (gas() || {}).ov || {}, jobs = [], msg = sr.getElementById("fx-msg");
+    var say = function (t, bad) { if (msg) { msg.textContent = t; msg.className = "n4s" + (bad ? " err" : " ok"); } };
+    var one = function (s, d) { return { s: s || "", d: s === "sub" || s === "got" ? d || "" : "" }; };
+    if (can.n4f) {
+      var a = one(fxVal(sr, "fx-a5"), fxVal(sr, "fx-a5d")), p = one(fxVal(sr, "fx-pp"), fxVal(sr, "fx-ppd"));
+      var v4 = G.fmtN4f({ a5: a.s ? a : null, pipe: p.s ? p : null });
+      if (G.parseN4f(v4) == null) return say("ผ่านแล้ว / ยื่นแล้ว / ได้แล้ว ต้องใส่วัน", true);
+      if (v4 !== ((ov.n4f || {})[code] || "")) jobs.push(["N4F:" + code, v4]);
+    }
+    if (can.rd) {
+      var rs = fxVal(sr, "fx-rd");
+      if (rs) { var vr = G.fmtRd({ s: rs, d: rs === "no" ? "" : fxVal(sr, "fx-rdd"), ag: rs === "no" ? "" : fxVal(sr, "fx-rda") });
+        if (!G.parseRd(vr)) return say("ทางเชื่อม: ยื่นแล้ว/ได้แล้ว ต้องใส่วันและเลือกหน่วยงาน", true);
+        if (vr !== ((ov.rd || {})[code] || "")) jobs.push(["RD:" + code, vr]); }
+    }
+    if (can.cmx) {
+      var ws = fxVal(sr, "fx-ws"), es = fxVal(sr, "fx-es");
+      if (ws || es) { if (!ws || !es) return say("ขยายเขต: เลือกทั้งประปาและไฟฟ้า", true);
+        var vc = G.fmtCmx({ w: one(ws, fxVal(sr, "fx-wd")), e: one(es, fxVal(sr, "fx-eld")) });
+        if (!G.parseCmx(vc)) return say("ขยายเขต: ยื่นแล้ว/ได้แล้ว ต้องใส่วัน", true);
+        if (vc !== ((ov.cmx || {})[code] || "")) jobs.push(["CMX:" + code, vc]); }
+    }
+    if (!jobs.length) return say("ไม่มีอะไรเปลี่ยน");
+    if (!live()) return say("โหมดนี้ไม่ได้ต่อเซิร์ฟเวอร์ — บันทึกไม่ได้", true);
+    say("… กำลังบันทึก");
+    jobs.reduce(function (p, j) { return p.then(function () { return T.saveNote(j[0], j[1]); }); }, Promise.resolve())
+      .then(function () { ST.fxOpen = true; ST.fxMsg = "✓ บันทึกแล้ว · คำนวณวันใหม่แล้ว"; fxPaint(true); }, function (e) { say("บันทึกไม่สำเร็จ: " + ((e && e.message) || e), true); });
+  }
+  /** วาด/ซ่อมแถบในหน้าไซต์ต้นฉบับ (ต้นฉบับวาดหน้าใหม่ได้ตลอด → ตรวจทุก 400 ms ระหว่างเปิดหน้าไซต์) */
+  function fxPaint(force) {
+    if (!pmS || !ST.pmSite) return;
+    var sr = pmS.sr, hd = sr.querySelector(".card.hd"); if (!hd) return;
+    if (!sr.getElementById("cp-fx-css")) { var st = document.createElement("style"); st.id = "cp-fx-css"; st.textContent = FX_CSS; sr.appendChild(st); }
+    var b = sr.getElementById("n4bar"), sig = ST.pmSite + "|" + fxSig();
+    if (!b || b.parentNode !== hd) { if (b) b.remove(); b = document.createElement("div"); b.id = "n4bar"; hd.appendChild(b); force = true; }
+    if (force || b.getAttribute("data-sig") !== sig) {
+      b.setAttribute("data-sig", sig); b.innerHTML = fxBarHtml(ST.pmSite);
+      var ed = sr.getElementById("fx-ed"); if (ed) ed.remove();
+      var eh = fxEdHtml(ST.pmSite);
+      if (eh) { hd.insertAdjacentHTML("beforeend", eh); ed = sr.getElementById("fx-ed");
+        ed.addEventListener("toggle", function () { ST.fxOpen = ed.open; });
+        sr.getElementById("fx-save").onclick = function () { fxSave(sr, ST.pmSite); };
+        if (ST.fxMsg) { var m = sr.getElementById("fx-msg"); m.textContent = ST.fxMsg; m.className = "n4s ok"; ST.fxMsg = ""; } }
+    } else if (hd.lastElementChild !== sr.getElementById("fx-ed") && sr.getElementById("fx-ed")) hd.appendChild(sr.getElementById("fx-ed"));
+  }
+  var fxGen = 0;
+  function fxSig() { var g = gas(); return fxGen + ":" + (g ? g.st + (g.res || []).length : "-"); }
+  var fxRun = 0;
+  function fxLoop(id) { if (!pmS || id !== fxRun) return; try { fxPaint(false); } catch (e) { console.warn("[cplan] fx:", e); } setTimeout(function () { fxLoop(id); }, 400); }
+  /** ภาพรวม: ป้ายแดงข้างลิงก์ชื่อไซต์ที่วันปักเร็วกว่าที่ทำได้ */
+  function fxPills() {
+    if (!pmC) return; var G = window.GoCheck; if (!G) return;
+    pmC.sr.querySelectorAll('a[href^="' + PM_SITE + '"]').forEach(function (a) {
+      var m = /[?&]s=([^&]+)/.exec(a.getAttribute("href") || ""), code = m ? decodeURIComponent(m[1]) : "", r = code && G.result(code);
+      var want = r && r.status === "x" ? "ช้า " + r.late + " วัน" : "", nx = a.nextElementSibling, has = nx && nx.classList.contains("cp-late") ? nx : null;
+      if (!want) { if (has) has.remove(); return; }
+      if (has && has.textContent === want) return;
+      if (!has) { has = document.createElement("span"); has.className = "cp-late"; has.style.cssText = "display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:#FCDDE0;color:#8C1420;font-size:11px;font-weight:700;white-space:nowrap;vertical-align:middle"; a.after(has); }
+      has.textContent = want; has.title = "ตัวตรวจวันปัก: ทำได้จริง " + fxDm(r.feas) + (r.slow.length ? " · ติด " + r.slow.slice(0, 2).map(function (s) { return s.name; }).join(", ") : "");
+    });
+  }
+  function fxPlan() { if (window.GoCheckTab && window.GoCheckTab.setPlan) window.GoCheckTab.setPlan(ST.ix); }
+  function fxOnCalc() { fxGen++; try { fxPaint(false); fxPills(); } catch (e) { console.warn("[cplan] fx:", e); } }
+  function fxHook() { if (window.GoCheckTab && window.GoCheckTab.onChange) window.GoCheckTab.onChange(fxOnCalc); }   // onChange กันลงซ้ำเอง
   var pmC = null, pmS = null, PM_MODE = "";
   function pmBox(id) { var d = document.createElement("div"); d.id = id; d.style.display = "none"; sec.insertBefore(d, document.getElementById("cp-body")); return d; }
   function pmBad(m) { return m && m.bad.length ? "⛔ หน้าแผนงานบางส่วนทำงานไม่ได้ (" + esc(m.bad.join(" · ")) + ") — แจ้งทีม BSA" : ""; }
@@ -14164,7 +14408,8 @@ function planCalc_(SITES, RECS) {
     if (mode === "site" && !window.__PM_SITE) mode = "";
     if (!warn) { warn = document.createElement("div"); warn.id = "cp-pmwarn"; sec.insertBefore(warn, body); }
     if (mode === "cm" && !pmC) { window.__cmMock = function (f, a) { return pmCall(f, a); }; var hc = pmBox("cp-pm"); pmC = pmMount(hc, window.__PM_CM, PM_CSS_CM, null, { calView: function (o) { return goSlot(hc, o); } }); pmC.host = hc;
-      new MutationObserver(function () { hc.classList.toggle("cp-gocal-on", !!pmC.sr.querySelector("slot[name=gocal]")); }).observe(pmC.sr, { childList: true, subtree: true }); }
+      new MutationObserver(function () { hc.classList.toggle("cp-gocal-on", !!pmC.sr.querySelector("slot[name=gocal]")); }).observe(pmC.sr, { childList: true, subtree: true });
+      var fxP = 0; new MutationObserver(function () { if (fxP) return; fxP = 1; requestAnimationFrame(function () { fxP = 0; try { fxPills(); } catch (e) { console.warn("[cplan] pills:", e); } }); }).observe(pmC.sr, { childList: true, subtree: true }); fxHook(); }
     if (body) body.style.display = mode ? "none" : "";
     if (pmC) pmC.host.style.display = mode === "cm" ? "block" : "none";
     if (pmS) pmS.host.style.display = mode === "site" ? "block" : "none";
@@ -14182,10 +14427,11 @@ function planCalc_(SITES, RECS) {
     window.__n4q = null;   // แผง น.4 ของต้นฉบับ — ปิด (ข้อมูลผูกรหัสไซต์ของ Plan Maker)
     var hs = pmBox("cp-pms"); pmS = pmMount(hs, window.__PM_SITE, PM_CSS_SITE, pmGoogle(code)); pmS.host = hs;
     ST.pmSite = code; render(); window.scrollTo(0, sec.getBoundingClientRect().top + window.scrollY - 8);
+    fxHook(); fxLoop(++fxRun);   // แถบปัจจัยเลื่อนวัน (22 ธ.ค. 69)
   }
   window.CPlanTab = { reload: load, cm: pmCall, run: pmRun, site: pmOpenSite,
     home: function () { ST.pmSite = ""; if (pmS) { pmS.kill(); pmS.host.remove(); pmS = null; } render(); if (window.__cm && window.__cm.reload) window.__cm.reload(); } };
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.CPlanTab.inject = function (rows, me, cm) { ST.rows = rows; ST.ix = C.index(rows); ST.at = "ทดสอบ"; ST.st = "ok"; useMe({ me: me || { edit: true, admin: true, sys: true }, cms: (cm && cm.cms) || [], cmSites: (cm && cm.cmSites) || {} }); render(); };   // ทดสอบในเครื่องเท่านั้น (บันทึกไม่ได้ — ไม่ได้ต่อเซิร์ฟเวอร์)
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.CPlanTab.inject = function (rows, me, cm) { ST.rows = rows; ST.ix = C.index(rows); ST.at = "ทดสอบ"; ST.st = "ok"; useMe({ me: me || { edit: true, admin: true, sys: true }, cms: (cm && cm.cms) || [], cmSites: (cm && cm.cmSites) || {} }); fxPlan(); render(); };   // ทดสอบในเครื่องเท่านั้น (บันทึกไม่ได้ — ไม่ได้ต่อเซิร์ฟเวอร์)
 })();
 
 </script>
