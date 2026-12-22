@@ -1733,6 +1733,8 @@ function planCalc_(SITES, RECS) {
     ".cx-grid .n4c b{display:flex;gap:6px;align-items:center;font-size:13.5px}.cx-grid .n4c>span,.cx-grid .n4c small{font-size:12px;opacity:1}.cx-grid .n4c small{color:inherit;opacity:.8}.cx-grid .n4c.un{border:1px dashed #B9B0A6}.cx-grid .n4c.un>span{display:block}" +
     "#n4bar .fx-res{margin-top:10px;font-size:12.5px}" +
     "td.cpi{position:relative}td.cpi::after{content:'✓';position:absolute;inset:1px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px;color:#fff;background:#0B8A43;border-radius:50%}td.cpp::after{content:'…';background:#C9A100}" +
+    ".fx-sub{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:12.5px}.fx-sl{font-weight:700;color:var(--pm-mut)}.fx-ck{display:inline-flex;gap:4px;align-items:center;cursor:pointer}" +
+    ".fx-note{flex-basis:100%;width:100%;box-sizing:border-box;min-height:44px;resize:vertical;font:inherit;font-size:13px}.cx-grid .n4c .fx-det{font-weight:700}.cx-grid .n4c .fx-cn{font-style:normal;font-size:11.5px;opacity:.85;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}" +
     ".fx-mod{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px}.fx-mod[hidden]{display:none}" +
     ".fx-box{background:var(--pm-card,#fff);color:var(--pm-ink,#0d1421);border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.28);width:min(760px,100%);max-height:90vh;overflow:auto;padding:16px 18px}" +
     ".fx-mh{display:flex;align-items:center;gap:10px;margin-bottom:6px}.fx-mh b{font-size:16px}#fx-x{margin-left:auto;border:0;background:transparent;font-size:18px;cursor:pointer;color:var(--pm-mut);padding:2px 6px;border-radius:6px}#fx-x:hover{background:rgba(0,0,0,.06)}" +
@@ -1765,7 +1767,11 @@ function planCalc_(SITES, RECS) {
     return '<label class="fx-dl">ยื่น ' + fxDate(id + "y", y, dis) + '</label><label class="fx-dl">ได้ ' + fxDate(id + "g", g, dis) + "</label>";
   }
   function fxDm(iso) { return iso ? +iso.slice(8, 10) + "/" + +iso.slice(5, 7) + "/" + String(+iso.slice(0, 4) + 543).slice(2) : "—"; }
-  function fxChip(f) {
+  function fxChip(f, det, note) {
+    var h = fxChip0(f), add = (det ? '<small class="fx-det">' + esc(det) + "</small>" : "") + (note ? '<em class="fx-cn" title="' + esc(note) + '">📝 ' + esc(note) + "</em>" : "");
+    return add ? h.replace(/<\/span>$/, add + "</span>") : h;
+  }
+  function fxChip0(f) {
     // 22 ธ.ค. 69 จี "มันควรมี Field ให้เค้าเพิ่มเองได้": กดชิป = เปิดช่องกรอกของเรื่องนั้น (data-fxk → fxGo) · ช้ากว่าแผน = แดงทุกเรื่อง
     var T = FX_TOP[f.k], ic = '<i class="n4i">' + T[0] + "</i>", tip = esc((f.src ? "ที่มา: " + f.src : "ยังไม่มีข้อมูล") + (f.add ? " · " + f.add : "") + " · กดเพื่อกรอก/แก้"), dk = ' data-fxk="' + f.k + '"';
     if (f.st === "n") return '<span class="n4c n4nd"' + dk + ' title="' + tip + '"><b>' + ic + esc(T[1]) + "</b><span>ไม่ต้อง" + esc(T[1]) + "</span></span>";
@@ -1803,7 +1809,11 @@ function planCalc_(SITES, RECS) {
     var h = '<div class="cx-hd"><b class="n4h">ประเด็นที่ต้องติดตามจาก น.4</b><span class="cx-r">';
     if (!r || !f) { var g = gas(); return h + '</span></div><div class="cx-empty">' + (g && g.st === "ok" ? fxNoRes(g, code) : "กำลังโหลดตัวตรวจวันปัก…") + "</div>"; }
     var a5 = f.filter(function (x) { return x.k === "a5"; }), rest = f.filter(function (x) { return x.k !== "a5"; }), of = function (s) { return rest.filter(function (x) { return x.st === s; }); };
-    var chips = '<div class="cx-grid">' + a5.concat(of("y"), of("u"), of("ok"), of("n")).map(fxChip).join("") + "</div>";
+    var X = fxX(code), ins = fxInsp(code), det = {};
+    var lv = FX_LV.filter(function (l) { return ins.set ? ins.list.indexOf(l[0]) >= 0 : false; }).map(function (l) { return l[1].replace("%", ""); });
+    det.a5 = [lv.length ? "ตรวจตอนร้าน " + lv.join("/") + "%" : "", X.wc != null ? "ห้องน้ำหลอก " + X.wc + " ห้อง" : ""].filter(Boolean).join(" · ");
+    det.road = X.rdf ? (X.rdf.k === "full" ? "เชื่อมเต็มหน้า" : "เชื่อมไม่เต็ม" + (X.rdf.m != null ? " " + X.rdf.m + " ม." : "")) : "";
+    var chips = '<div class="cx-grid">' + a5.concat(of("y"), of("u"), of("ok"), of("n")).map(function (f) { return fxChip(f, det[f.k], (X.n || {})[f.k === "water" || f.k === "elec" ? f.k : f.k]); }).join("") + "</div>";
     var slow = (r.slow || []).slice(0, 2).map(function (s) { return s.name; }).join(" · ");
     var adds = []; if (r.fs.f_bored) adds.push("เสาเข็มเจาะ +3"); if (r.fs.f_rain) adds.push("หน้าฝน +7"); if (r.fs.f_ny) adds.push("ปีใหม่ +7"); if (r.fs.f_road) adds.push("ทางเชื่อมหน่วยงานใหญ่ +30"); if (r.fs.f_bkk) adds.push("กทม. อ.1 +15"); if (r.fs.f_util) adds.push("ขยายเขต 30 วัน");
     var st = r.status === "x" ? '<span class="fx-st x">ทำได้จริง ' + fxDm(r.feas) + " · ช้ากว่าวันปัก " + r.late + " วัน</span>"
@@ -1815,6 +1825,13 @@ function planCalc_(SITES, RECS) {
   }
   function fxSel(id, opts, v, dis) { return '<select class="in" id="' + id + '"' + (dis ? " disabled" : "") + ">" + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>"; }
   function fxDate(id, v, dis) { return '<input class="in" id="' + id + '" type="date" value="' + esc(v || "") + '"' + (dis ? " disabled" : "") + ' style="width:150px">'; }
+  /* 22 ธ.ค. 69 (จี "ตรวจตอนสภาพร้าน 80 90 100 · ห้องน้ำหลอกกี่ห้อง · ต้องมีให้ใส่หมายเหตุ · เชื่อมเต็ม/ไม่เต็ม (กี่เมตร)")
+   *   ระดับตรวจ = ช่อง "การตรวจ" ของแผน (PLAN_Data t0 insp · ชุดเดียวกับที่ตัวตรวจวันปักใช้คิดเส้นตาย อ.5) — แสดง/แก้เฉพาะ จนท. เข้าตรวจ 80/90/100 · ส่งรูปทะเบียนบ้านคงค่าเดิม
+   *   ห้องน้ำหลอก · เชื่อมเต็ม/ไม่เต็ม + เมตร · หมายเหตุรายเรื่อง = รายละเอียดใน N4F (go-check parseN4f .x) — ไม่กระทบการคำนวณวัน */
+  var FX_LV = [["cert80", "80%"], ["cert90", "90%"], ["a5", "100%"]];
+  function fxInsp(code) { var d0 = ((ST.ix[code] || {})["0"]) || {}, set = Object.prototype.hasOwnProperty.call(d0, "insp"); return { set: set, list: set ? String(d0.insp || "").split(",").filter(Boolean) : [] }; }
+  function fxX(code) { var G = window.GoCheck, ov = (gas() || {}).ov || {}, f = G && G.parseN4f((ov.n4f || {})[code]); return (f && f.x) || { n: {} }; }
+  function fxNote(k, x, dis) { return '<textarea class="in fx-note" id="fx-n-' + k + '" rows="2" maxlength="300" placeholder="หมายเหตุ (ถ้ามี)"' + (dis ? " disabled" : "") + ">" + esc((x.n || {})[k] || "") + "</textarea>"; }
   function fxEdHtml(code) {
     var G = window.GoCheck, T = window.GoCheckTab, r = G && G.result(code); if (!r || !T || !T.can || !window.DPT_ROLE) return "";
     var can = T.can(), ro = !can.cmx && !can.rd && !can.n4f;
@@ -1823,17 +1840,22 @@ function planCalc_(SITES, RECS) {
     var fx = r.fx || {}, src = (fx.a5 && fx.a5.src) || "", n4r = (((gas() || {}).n4) || {})[code] || {};
     var from4 = function (k, mine) { var o = n4r[k]; return !mine && o && o.v ? "ตอนนี้ใช้ค่าจาก น.4: " + o.v + (o.note && o.note !== "-" ? " (" + o.note.replace(/\s+/g, " ").slice(0, 60) + ")" : "") + " · " : ""; };
     var row = function (k, mid, note) { return "<tr data-k=\"" + k + "\"><td class=\"n4t\"><b><i class=\"n4i\">" + FX_TOP[k][0] + "</i> " + esc(FX_TOP[k][1]) + "</b>" + (note ? '<div class="mut">' + esc(note) + "</div>" : "") + "</td><td><div class=\"fx-in\">" + mid + "</div></td></tr>"; };
+    var X = f4.x || { n: {} }, ins = fxInsp(code), insOk = live() && C.canEdit(meE(), ST.cmSites, code, "0", "insp");
     var no4 = !can.n4f, n4note = no4 ? (can.cmx ? "รอ Deploy Apps Script เวอร์ชันใหม่ ถึงจะบันทึกเรื่องนี้ได้" : "ไม่มีสิทธิ์แก้") : "";
     /* 22 ธ.ค. 69 (จี "ทำเป็น Pop Up … กดที่กล่องแล้วค่อยขึ้นมาให้กรอก"): ตารางเดิมอยู่ใน pop up · fxGo โชว์เฉพาะแถวของเรื่องที่กด
      * แถวอื่นยังอยู่ (ซ่อน) พร้อมค่าเดิม → fxSave อ่านครบทุกช่อง ไม่ลบค่าเรื่องอื่นที่บันทึกคู่กัน (อ.5+เชื่อมท่อ = N4F · น้ำ+ไฟ = CMX) */
     return '<div id="fx-ed" class="fx-mod" hidden><div class="fx-box" role="dialog" aria-modal="true" aria-labelledby="fx-ttl"><div class="fx-mh"><b id="fx-ttl">แก้ปัจจัยของไซต์นี้</b><button type="button" id="fx-x" aria-label="ปิด">✕</button></div>' +
       '<table class="n4tb"><tbody>' +
-      row("a5", fxSel("fx-a5", FX_ST.a5, a5.s, no4) + " " + fxDate("fx-a5d", a5.d, no4), (a5.s ? "" : src ? "ตอนนี้ใช้ค่าจาก" + src + " · " : "") + (n4note || "ผ่านแล้วใส่วันผ่านตรวจ 100%")) +
-      row("pipe", fxSel("fx-pp", FX_ST.pipe, pp.s, no4) + fxTwo("fx-pp", pp, no4), from4("pipe", f4.pipe) + (n4note || "ยื่นแล้ว ใส่วันยื่น · ได้แล้ว ใส่วันได้ (+วันยื่น จะเห็นว่าใช้จริงกี่วัน)")) +
-      row("road", fxSel("fx-rd", FX_ST.gst, rd.s, !can.rd) + fxTwo("fx-rd", rd, !can.rd) + " " + fxSel("fx-rda", [["", "— หน่วยงาน —"]].concat(G.AGENCIES.map(function (a) { return [a, a]; })), rd.ag, !can.rd),
+      row("a5", fxSel("fx-a5", FX_ST.a5, a5.s, no4) + " " + fxDate("fx-a5d", a5.d, no4) +
+        '<div class="fx-sub"><span class="fx-sl">ตรวจตอนสภาพร้าน</span>' + FX_LV.map(function (l) { var on = ins.set ? ins.list.indexOf(l[0]) >= 0 : l[0] === "a5"; return '<label class="fx-ck"><input type="checkbox" data-lv="' + l[0] + '"' + (on ? " checked" : "") + (insOk ? "" : " disabled") + "> " + l[1] + "</label>"; }).join("") + (ins.set ? "" : '<span class="mut">(ยังไม่ระบุ = คิด 100%)</span>') + "</div>" +
+        '<div class="fx-sub"><label class="fx-dl">ห้องน้ำหลอก <input class="in" id="fx-wc" type="number" min="0" max="99" step="1" style="width:70px" value="' + (X.wc != null ? X.wc : "") + '"' + (no4 ? " disabled" : "") + "> ห้อง</label></div>" + fxNote("a5", X, no4), (a5.s ? "" : src ? "ตอนนี้ใช้ค่าจาก" + src + " · " : "") + (n4note || "ผ่านแล้วใส่วันผ่านตรวจ 100%")) +
+      row("pipe", fxSel("fx-pp", FX_ST.pipe, pp.s, no4) + fxTwo("fx-pp", pp, no4) + fxNote("pipe", X, no4), from4("pipe", f4.pipe) + (n4note || "ยื่นแล้ว ใส่วันยื่น · ได้แล้ว ใส่วันได้ (+วันยื่น จะเห็นว่าใช้จริงกี่วัน)")) +
+      row("road", fxSel("fx-rd", FX_ST.gst, rd.s, !can.rd) + fxTwo("fx-rd", rd, !can.rd) + " " + fxSel("fx-rda", [["", "— หน่วยงาน —"]].concat(G.AGENCIES.map(function (a) { return [a, a]; })), rd.ag, !can.rd) +
+        '<div class="fx-sub">' + fxSel("fx-rdf", [["", "— เชื่อมเต็ม / ไม่เต็ม —"], ["full", "เชื่อมเต็มหน้า"], ["part", "เชื่อมไม่เต็ม"]], (X.rdf || {}).k || "", no4) +
+        ' <label class="fx-dl">ยาว <input class="in" id="fx-rdm" type="number" min="0" max="999" step="0.5" style="width:80px" value="' + (X.rdf && X.rdf.m != null ? X.rdf.m : "") + '"' + (no4 ? " disabled" : "") + "> เมตร</label></div>" + fxNote("road", X, no4),
         from4("road", rd.s) + (can.rd ? "กรมทางหลวง / ทางหลวงชนบท / กรมชลประทาน = +30 วัน" : "แก้ได้เฉพาะหัวหน้า/แอดมิน")) +
-      row("water", fxSel("fx-ws", FX_ST.gst, cx.w.s, !can.cmx) + fxTwo("fx-w", cx.w, !can.cmx), can.cmx ? "แผน: ได้ภายใน 30 วันหลังยื่น" : "ไม่มีสิทธิ์แก้") +
-      row("elec", fxSel("fx-es", FX_ST.gst, cx.e.s, !can.cmx) + fxTwo("fx-e", cx.e, !can.cmx), can.cmx ? "น้ำกับไฟบันทึกคู่กัน — ต้องเลือกทั้ง 2 เรื่อง" : "ไม่มีสิทธิ์แก้") +
+      row("water", fxSel("fx-ws", FX_ST.gst, cx.w.s, !can.cmx) + fxTwo("fx-w", cx.w, !can.cmx) + fxNote("water", X, no4), can.cmx ? "แผน: ได้ภายใน 30 วันหลังยื่น" : "ไม่มีสิทธิ์แก้") +
+      row("elec", fxSel("fx-es", FX_ST.gst, cx.e.s, !can.cmx) + fxTwo("fx-e", cx.e, !can.cmx) + fxNote("elec", X, no4), can.cmx ? "น้ำกับไฟบันทึกคู่กัน — ต้องเลือกทั้ง 2 เรื่อง" : "ไม่มีสิทธิ์แก้") +
       row("pre", '<button type="button" id="fx-gopre">ไปที่ตาราง Pre-con</button>', "กรอกที่ตารางด้านล่าง: ติ๊ก \"Pre-con\" หัวตาราง → ใส่แผน Pre-con → ติ๊กวันทำจริง · แถบนี้เทียบแผนจบกับวันเสร็จจริงให้เอง") +
       '</tbody></table><div class="fx-mf">' + (ro ? "" : '<button type="button" id="fx-save">บันทึก</button>') + '<button type="button" id="fx-cancel">' + (ro ? "ปิด" : "ยกเลิก") + '</button><span class="n4s" id="fx-msg">' + (ro ? "ดูได้อย่างเดียว — ไม่มีสิทธิ์แก้เรื่องนี้" : "บันทึกแล้ว วันเปิดที่ทำได้คำนวณใหม่ทันที ทั้งแท็บนี้และแท็บ Grand Opening") + "</span></div></div></div>";
   }
@@ -1847,7 +1869,12 @@ function planCalc_(SITES, RECS) {
     var bad2 = function (o) { return o.s === "got" && o.y && o.d && o.y > o.d; };
     if (can.n4f) {
       var a = one(fxVal(sr, "fx-a5"), fxVal(sr, "fx-a5d")), p = two(fxVal(sr, "fx-pp"), "fx-pp"); if (bad2(p)) return say("เชื่อมท่อ: วันยื่นต้องไม่หลังวันได้", true);
-      var v4 = G.fmtN4f({ a5: a.s ? a : null, pipe: p.s ? p : null });
+      var X0 = fxX(code), X1 = { wc: X0.wc, rdf: X0.rdf, n: Object.assign({}, X0.n) }, wc = fxVal(sr, "fx-wc"), rf = fxVal(sr, "fx-rdf"), rm = fxVal(sr, "fx-rdm");
+      if (wc != null) { if (wc && !/^\d{1,2}$/.test(wc)) return say("ห้องน้ำหลอก: ใส่เป็นจำนวนห้อง 0–99", true); X1.wc = wc === "" ? null : +wc; }
+      if (rf != null) { if (rm && !/^\d{1,3}(\.\d)?$/.test(rm)) return say("เชื่อมทาง: ความยาวใส่เป็นเมตร (ทศนิยม 1 ตำแหน่ง)", true);
+        if (rm && rf !== "part") return say("เชื่อมทาง: ใส่ความยาวเมื่อเลือก \"เชื่อมไม่เต็ม\"", true); X1.rdf = rf ? { k: rf, m: rm ? +rm : null } : null; }
+      ["a5", "pipe", "road", "water", "elec"].forEach(function (k) { var v = fxVal(sr, "fx-n-" + k); if (v != null) X1.n[k] = v; });
+      var v4 = G.fmtN4f({ a5: a.s ? a : null, pipe: p.s ? p : null, x: X1 });
       if (G.parseN4f(v4) == null) return say("อ.5 ผ่านแล้วต้องใส่วัน · เชื่อมท่อ ยื่นแล้วใส่วันยื่น / ได้แล้วใส่วันได้", true);
       if (v4 !== ((ov.n4f || {})[code] || "")) jobs.push(["N4F:" + code, v4]);
     }
@@ -1866,10 +1893,20 @@ function planCalc_(SITES, RECS) {
         if (!G.parseCmx(vc)) return say("ขยายเขต: ยื่นแล้วใส่วันยื่น / ได้แล้วใส่วันได้", true);
         if (vc !== ((ov.cmx || {})[code] || "")) jobs.push(["CMX:" + code, vc]); }
     }
-    if (!jobs.length) return say("ไม่มีอะไรเปลี่ยน");
+    var lvB = sr.querySelectorAll("#fx-ed [data-lv]"), insJob = null;
+    if (lvB.length && !lvB[0].disabled) {
+      var I0 = fxInsp(code), on = Array.prototype.filter.call(lvB, function (b) { return b.checked; }).map(function (b) { return b.getAttribute("data-lv"); });
+      var was = FX_LV.map(function (l) { return l[0]; }).filter(function (k) { return I0.set ? I0.list.indexOf(k) >= 0 : k === "a5"; });
+      if (on.join() !== was.join()) {
+        var keep = I0.list.filter(function (k) { return !FX_LV.some(function (l) { return l[0] === k; }); }), nv = C.INSP.map(function (x) { return x.k; }).filter(function (k) { return keep.indexOf(k) >= 0 || on.indexOf(k) >= 0; }).join(",");
+        insJob = nv;
+      }
+    }
+    if (!jobs.length && insJob == null) return say("ไม่มีอะไรเปลี่ยน");
     if (!live()) return say("โหมดนี้ไม่ได้ต่อเซิร์ฟเวอร์ — บันทึกไม่ได้", true);
     say("… กำลังบันทึก");
-    jobs.reduce(function (p, j) { return p.then(function () { return T.saveNote(j[0], j[1]); }); }, Promise.resolve())
+    jobs.reduce(function (p, j) { return p.then(function () { return T.saveNote(j[0], j[1]); }); }, insJob == null ? Promise.resolve() :
+      post({ action: "planSet", code: code, t: "0", kind: "insp", value: insJob }).then(function (j) { setVal(code, "0", "insp", (j && j.value != null) ? j.value : insJob); fxPlan(); }))
       .then(function () { ST.fxK = null; ST.fxMsg = "✓ บันทึกแล้ว · คำนวณวันเปิดใหม่แล้ว"; fxPaint(true); }, function (e) { say("บันทึกไม่สำเร็จ: " + ((e && e.message) || e), true); });
   }
   /** วาด/ซ่อมแถบในหน้าไซต์ต้นฉบับ (ต้นฉบับวาดหน้าใหม่ได้ตลอด → ตรวจทุก 400 ms ระหว่างเปิดหน้าไซต์) */
