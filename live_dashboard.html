@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=151744" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=171544" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -14521,26 +14521,30 @@ function planCalc_(SITES, RECS) {
    * แสดงคู่กับวันทำจริงที่ CM ติ๊ก — ไม่เขียนทับข้อมูลแผน */
   var INSP_PH = [[1, "วางผัง"], [2, "เสาเข็ม"], [3, "โครงสร้างพื้น"], [4, "โครงเหล็ก"], [5, "หลังคา/ผนัง"], [6, "กระเบื้อง/ฝ้า"], [7, "สุขาภิบาล/ไฟฟ้า"], [8, "ทดสอบระบบ"], [9, "ตรวจรับอาคาร"]];
   function bkkDay(iso) { var t = Date.parse(iso || ""); return isNaN(t) ? "" : new Date(t + 7 * 3600e3).toISOString().slice(0, 10); }
+  /* 22 ธ.ค. 69 (จี "แก้ตามที่แนะนำ"): วันที่ใน Inspect = วันที่ CM กดบันทึกผล ไม่ใช่วันงานเสร็จ (เจอไซต์ที่เปิดร้านแล้ว แต่บันทึกผ่านงวด 9 หลังวันเปิด 15 วัน)
+   * → งวดที่ผ่าน: แค่ "บันทึกผ่าน d/m" ไม่คิดช้า/ทัน · งวดที่ยังไม่ผ่านและเลยวันจบตามแผน = "ยังไม่บันทึกใน Inspect · เลยแผน N วัน"
+   * · ไซต์ที่เปิดร้านแล้ว = ไม่ขึ้นแดง · ทันแผนไหม = ดูวันทำจริงที่ CM ติ๊กในตารางแผน (Inspect เป็นตัวยืนยันว่าตรวจผ่าน) */
   function inspSum(code) {
     var I = ST.insp; if (!I || I.err || !I.at) return null;
     var s = sites().filter(function (x) { return x.code === code; })[0], by = (I.by || {})[code] || {}, td = today();
     var plan = s && s.pin ? s.plan : null, hand = s && s.pin ? (C.marksOf(s.pin).filter(function (m) { return m.key === "hand"; })[0] || {}).date || "" : "";
+    var opened = !!(s && (s.opened || (s.chk && s.chk.opened) || (s.pin && s.pin <= td)));
     var maxPass = 0, late = 0, any = false;
     var cells = INSP_PH.map(function (p) {
       var t = plan && plan.filter(function (x) { return x.t === 20 + p[0]; })[0], end = p[0] === 9 ? hand : (t && t.end) || "", v = by[p[0]];
       var c = { n: p[0], name: p[1], end: end, cls: "n", t: "", late: 0 };
       if (v) any = true;
-      if (v && v[0] === "pass") { var d = bkkDay(v[4]); maxPass = p[0]; c.late = end && d > end ? C.diffIso(end, d) : 0; c.cls = c.late ? "bad" : "ok"; c.t = "✓ ผ่าน " + fxDm(d) + (c.late ? " · ช้า " + c.late + " วัน" : end ? " · ทันแผน" : ""); }
+      if (v && v[0] === "pass") { maxPass = Math.max(maxPass, p[0]); c.cls = "ok"; c.t = "✓ บันทึกผ่าน " + fxDm(bkkDay(v[4])); }
       else {
-        c.late = end && td > end ? C.diffIso(end, td) : 0;
-        c.t = !v ? (c.late ? "ยังไม่ตรวจ" : "ยังไม่ถึง") : v[0] === "fail" ? "มีข้อไม่ผ่าน " + v[1] + "/" + v[2] : v[0] === "fixed" ? "แก้แล้ว รอตรวจซ้ำ" : "กำลังตรวจ " + v[1] + "/" + v[2];
+        c.late = !opened && end && td > end ? C.diffIso(end, td) : 0;
+        c.t = !v ? (c.late ? "ยังไม่บันทึกใน Inspect" : opened ? "ไม่มีผลตรวจ" : "ยังไม่ถึง") : v[0] === "fail" ? "มีข้อไม่ผ่าน " + v[1] + "/" + v[2] : v[0] === "fixed" ? "แก้แล้ว รอตรวจซ้ำ" : "กำลังตรวจ " + v[1] + "/" + v[2];
         if (c.late) c.t += " · เลยแผน " + c.late + " วัน";
         c.cls = c.late ? "bad" : v ? "y" : "n";
       }
       if (c.late) late++;
       return c;
     });
-    return { at: I.at, cells: cells, maxPass: maxPass, late: late, any: any };
+    return { at: I.at, cells: cells, maxPass: maxPass, late: late, any: any, opened: opened };
   }
   function inspHtml(code) {
     var I = ST.insp; if (!I) return "";   // เซิร์ฟเวอร์เก่า (ยังไม่มี INSP_sync.gs) = ไม่แสดงแถบ
@@ -14551,7 +14555,7 @@ function planCalc_(SITES, RECS) {
     if (!S || !S.any) return h + '<span class="n4c un"><span>ไซต์นี้ยังไม่มีผลตรวจงวดก่อสร้างใน Inspect (หรือไม่มี Tcode ให้จับคู่)</span></span><span class="mut" style="font-size:11px">ข้อมูล Inspect ณ ' + esc(S ? S.at : I.at) + "</span>";
     return h + S.cells.map(function (c) {
       return '<span class="n4c' + (c.cls === "bad" ? " bad" : c.cls === "ok" ? " ok" : c.cls === "n" ? " n4nd" : "") + '" title="' + esc("งวด " + c.n + " " + c.name + (c.end ? " · แผนจบ " + fxDm(c.end) : "")) + '"><b>' + c.n + " " + esc(c.name) + "</b><span>" + esc(c.t) + "</span></span>";
-    }).join("") + '<span class="mut" style="font-size:11px">ข้อมูล Inspect ณ ' + esc(S.at) + " (ดึงทุก 1 ชม.) · แผนจบ = แผน 47 วันจากวันปัก</span>";
+    }).join("") + '<span class="mut" style="font-size:11px">ข้อมูล Inspect ณ ' + esc(S.at) + " (ดึงทุก 1 ชม.) · วันที่ = วันที่ CM บันทึกผลใน Inspect ไม่ใช่วันงานเสร็จ · เลยแผน = เลยวันจบตามแผน 47 วันแล้วยังไม่บันทึกผ่าน</span>";
   }
   function inspPaint(sr, hd) {
     var b = sr.getElementById("inspbar"), sig = ST.pmSite + "|" + ((ST.insp || {}).at || "") + "|" + today() + "|" + ST.rows.length;
@@ -14566,13 +14570,13 @@ function planCalc_(SITES, RECS) {
     if (!ST.insp || !ST.insp.at || ST.insp.err) return;
     root.querySelectorAll('a[href^="' + PM_SITE + '"]').forEach(function (a) {
       var m = /[?&]s=([^&]+)/.exec(a.getAttribute("href") || ""), code = m ? decodeURIComponent(m[1]) : "", S = code && inspSum(code);
-      var want = S && S.any ? "Inspect " + (S.maxPass ? "✓งวด " + S.maxPass : "เริ่มตรวจ") + (S.late ? " · เลยแผน " + S.late : "") : "";
+      var want = S && S.any ? "Inspect " + (S.maxPass ? "✓งวด " + S.maxPass : "เริ่มตรวจ") + (S.late ? " · ค้าง " + S.late + " งวด" : "") : "";
       var n1 = a.nextElementSibling, n2 = n1 && n1.nextElementSibling, has = n1 && n1.classList.contains("cp-insp") ? n1 : n2 && n1.classList.contains("cp-late") && n2.classList.contains("cp-insp") ? n2 : null;   // ป้ายของลิงก์นี้เท่านั้น (ถัดไป 1-2 ตัว)
       if (!want) { if (has) has.remove(); return; }
       if (has && has.textContent === want) return;
       if (!has) { has = document.createElement("span"); has.className = "cp-insp"; var after = a.nextElementSibling && a.nextElementSibling.classList.contains("cp-late") ? a.nextElementSibling : a; after.insertAdjacentElement("afterend", has); }
       has.style.cssText = PILL_CSS + (S.late ? "background:#FCDDE0;color:#8C1420" : "background:#DCFCE7;color:#14532D");
-      has.textContent = want; has.title = "ผลตรวจจาก CJX Inspect ณ " + S.at;
+      has.textContent = want; has.title = "ผลตรวจจาก CJX Inspect ณ " + S.at + (S.late ? " · ค้าง = งวดที่เลยวันจบตามแผนแล้วแต่ยังไม่บันทึกผ่านใน Inspect" : "") + " · วันที่ใน Inspect = วันบันทึก ไม่ใช่วันงานเสร็จ";
     });
   }
   function fxFlash(el) { el.style.transition = "background .6s"; el.style.background = "#FFF3B0"; setTimeout(function () { el.style.background = ""; }, 1200); }
