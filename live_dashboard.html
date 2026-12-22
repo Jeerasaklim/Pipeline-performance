@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=134614" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=135702" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -3071,8 +3071,8 @@ function setFilt(v){filt=v;if(v==="all")pinSel={};rAll();}
 function pinFilt(n){n=""+n;if(pinSel[n])delete pinSel[n];else pinSel[n]=1;rAll();}
 function matchMain(s){return filt==="all"||(filt==="sub"&&s.sub)||(filt==="got"&&s.status==="ได้ อ.1 แล้ว")||(filt==="notgot"&&s.sub&&s.status!=="ได้ อ.1 แล้ว")||(filt==="nosub"&&!s.sub)||(filt==="noho"&&!s.ho);}
 function passPin(s){var ks=Object.keys(pinSel);return !ks.length||!!pinSel[""+pinStat(s.code)];}
-function passFilt(s){return matchMain(s)&&passPin(s);}
-function anyFilt(){return filt!=="all"||Object.keys(pinSel).length>0;}
+var GO_ONLY=null;function passFilt(s){return matchMain(s)&&passPin(s)&&(!GO_ONLY||!!GO_ONLY[s.code]);}
+function anyFilt(){return filt!=="all"||Object.keys(pinSel).length>0||!!GO_ONLY;}
 function sumNosub(){var ns=SITES.filter(function(s){return !s.sub;});var cnt={},early=0;BOX4.forEach(function(b){cnt[b]=0;});ns.forEach(function(s){if(s.blk&&s.blk.length){var seen={};s.blk.forEach(function(b){if(!seen[b.stage]){seen[b.stage]=1;cnt[b.stage]=(cnt[b.stage]||0)+1;}});}else early++;});var w=document.getElementById("go-editor");var rows=BOX4.map(function(b){return '<div class="go-sum-row"><span class="go-sum-stage">'+b+'</span><span class="go-sum-n">'+(cnt[b]||0)+'</span></div>';}).join("")+'<div class="go-sum-row go-sum-early"><span class="go-sum-stage">ยังไม่เข้า 4 ท่อน (ช่วงต้น เจรจา/เซ็นสัญญา)</span><span class="go-sum-n">'+early+'</span></div>';w.innerHTML='<div class="go-ed-box"><div class="go-ed-title">⚠️ ยังไม่ยื่น อ.1 · '+ns.length+' สาขา</div><div class="go-ed-sub">ค้างที่แต่ละ Step ก่อนยื่น (1 สาขาอาจค้างได้หลาย Step):</div><div class="go-sum">'+rows+'</div><div class="go-ed-row"><button class="go-btn-save" onclick="GO.goMonth(\'nosub\');GO.close()">ดูรายชื่อทั้งหมด</button><button onclick="GO.close()">ปิด</button></div></div>';w.style.display="flex";}
 function sumAll(){var t=SITES.length;var got=0,notgot=0,nosub=0,hoOK=0,p1=0,p2=0,p3=0;SITES.forEach(function(s){if(s.status==="ได้ อ.1 แล้ว")got++;else if(s.sub)notgot++;if(!s.sub)nosub++;if(s.ho)hoOK++;var st=pinStat(s.code);if(st===1)p1++;else if(st===2)p2++;else p3++;});var noho=t-hoOK;function row(cls,lb,n,flt){var oc=flt?(' onclick="GO.filt(\'' +"all"+ '\');GO.filt(\'' +flt+ '\');GO.close()" style="cursor:pointer"'):'';return '<div class="go-sum-row '+(cls||'')+'"'+oc+'><span class="go-sum-stage">'+lb+'</span><span class="go-sum-n">'+n+'</span></div>';}var w=document.getElementById("go-editor");w.innerHTML='<div class="go-ed-box"><div class="go-ed-title">🎉 รวมร้านมีวันเปิด · '+t+' สาขา</div><div class="go-ed-sub">แยกตามสถานะ อ.1 (คลิกแถวเพื่อกรองปฏิทิน):</div><div class="go-sum">'+row("","🟢 ได้ อ.1 แล้ว",got,"got")+row("","⏳ ยื่น อ.1 แล้ว·ยังไม่ได้เอกสาร",notgot,"notgot")+row("","🔴 ยังไม่ยื่น อ.1",nosub,"nosub")+'</div><div class="go-ed-sub">ส่งมอบพื้นที่:</div><div class="go-sum">'+row("go-sum-early","✅ ส่งมอบแล้ว",hoOK,"")+row("","🏗️ ยังไม่ส่งมอบพื้นที่",noho,"noho")+'</div><div class="go-ed-sub">สถานะปัก:</div><div class="go-sum">'+row("go-sum-early","ปัก1 · ปักแล้วยังไม่มี progress",p1,"")+row("go-sum-early","ปัก2 · มี progress/ยื่นแล้ว",p2,"")+row("go-sum-early","ปัก3 · Verify แล้ว",p3,"")+'</div><div class="go-ed-row"><button class="go-btn-save" onclick="GO.exportCsv()">⬇ Export CSV (ทั้งหมด)</button><button onclick="GO.close()">ปิด</button></div></div>';w.style.display="flex";}
 function effOpen(c){var p=pinned[c];if(p!==undefined&&p!=="")return p;var s=byCode[c];return s&&s.open?s.open:"";}
@@ -3330,7 +3330,7 @@ document.head.appendChild(cs);})();
 function perfDetail(o){var L=rsEntries().filter(function(x){return mvOffs(x).indexOf(o)>=0;});var tot=0;L.forEach(function(x){tot+=-(x.days||0)*RS_DMG_PER_DAY;});
 var rows=L.map(function(x){var b=-(x.days||0)*RS_DMG_PER_DAY;return '<tr style="border-top:1px solid #f1f5f9"><td style="padding:5px 8px"><b>'+esc(x.code)+'</b> '+goNmP(x)+'</td><td style="padding:5px 8px;white-space:nowrap">'+esc(x.from)+' → '+esc(x.to)+'</td><td style="padding:5px 8px;text-align:center;white-space:nowrap;color:'+(x.days>0?"#dc2626":"#16a34a")+'">'+(x.days>0?"+":"")+x.days+' วัน</td><td style="padding:5px 8px;text-align:right;white-space:nowrap;color:'+(b<0?"#dc2626":(b>0?"#16a34a":"#64748b"))+'">'+(b>0?"+":"")+fmtBaht(b)+' ฿</td><td style="padding:5px 8px">'+esc(x.reason)+(String(x.who).indexOf(",")>=0?' <span style="color:#94a3b8">('+esc(x.who)+')</span>':'')+'</td><td style="padding:5px 8px;color:#64748b;white-space:nowrap">'+esc(String(x.at).slice(0,16))+'</td></tr>';}).join("");
 var w=document.getElementById("go-editor");if(!w)return;w.innerHTML='<div class="go-ed-box" style="max-width:1000px;width:96vw"><div class="go-ed-title">'+esc(o)+' — เลื่อน ปัก3 '+L.length+' ครั้ง · รวม <span style="color:'+(tot<0?"#dc2626":(tot>0?"#16a34a":"#64748b"))+'">'+(tot>0?"+":"")+fmtBaht(tot)+' ฿</span></div><div class="go-ed-sub">ชุดเดียวกับการ์ด Performance · 1 ครั้งที่มีหลายสำนัก = นับเต็มให้ทุกสำนัก · แก้วันโดย Admin ไม่นับ</div>'+(L.length?'<div style="max-height:60vh;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="background:#f8fafc"><th style="text-align:left;padding:5px 8px">สาขา</th><th style="padding:5px 8px">วันเดิม → ใหม่</th><th style="padding:5px 8px">วัน</th><th style="padding:5px 8px;text-align:right">฿</th><th style="text-align:left;padding:5px 8px">เหตุผล</th><th style="padding:5px 8px">บันทึกเมื่อ</th></tr>'+rows+'</table></div>':'<div class="go-empty-msg">ยังไม่มีการเลื่อนของ '+esc(o)+'</div>')+'<div class="go-ed-row"><button onclick="GO.close()">ปิด</button></div></div>';w.style.display="flex";}
-window.GO={opToggle:opToggle,goMonth:goMonth,edit:edit,save:save,clr:clr,close:closeE,addOn:addOn,addFilter:addFilter,addPick:addPick,filt:setFilt,pinFilt:pinFilt,sum:sumNosub,sumAll:sumAll,pinPool:pinPool,hoUpd:hoUpd,setRent:function(m){RENT=m||{};},xfind:xfind,exportCsv:exportCsv,exportNotGot:exportNotGot,exportClog:exportClog,exportRsMove:exportRsMove,clogReason:clogReason,dwSet:dwSet,repin:repin,rsMove:rsMove,adminFix:adminFix,mvSet:mvSet,mvExport:mvExport,goNote:goNote,goNego:goNego,useSug:useSug,goVerify:goVerify,goP2:goP2,hasDate:goHasDate,jump:goJump,goCancel:goCancel,goCancelSite:goCancelSite,goUncancel:goUncancel,vanCancel:vanCancel,goRsDay:goRsDay,setModel:setModel,refresh:function(){rAll();},applyOverlay:applyOverlay,setDraft:setDraft,setMode:goSetMode,ghost:goGhostView,promote:goPromote,toggleDraft:toggleDraft,perfDetail:perfDetail};
+window.GO={opToggle:opToggle,goMonth:goMonth,edit:edit,save:save,clr:clr,close:closeE,addOn:addOn,addFilter:addFilter,addPick:addPick,filt:setFilt,pinFilt:pinFilt,sum:sumNosub,sumAll:sumAll,pinPool:pinPool,hoUpd:hoUpd,setRent:function(m){RENT=m||{};},xfind:xfind,exportCsv:exportCsv,exportNotGot:exportNotGot,exportClog:exportClog,exportRsMove:exportRsMove,clogReason:clogReason,dwSet:dwSet,repin:repin,rsMove:rsMove,adminFix:adminFix,mvSet:mvSet,mvExport:mvExport,goNote:goNote,goNego:goNego,useSug:useSug,goVerify:goVerify,goP2:goP2,hasDate:goHasDate,jump:goJump,goCancel:goCancel,goCancelSite:goCancelSite,goUncancel:goUncancel,vanCancel:vanCancel,goRsDay:goRsDay,setModel:setModel,refresh:function(){rAll();},only:function(a){var o=null;if(a){o={};a.forEach(function(c){o[c]=1;});}if(JSON.stringify(o)===JSON.stringify(GO_ONLY))return;GO_ONLY=o;rAll();},applyOverlay:applyOverlay,setDraft:setDraft,setMode:goSetMode,ghost:goGhostView,promote:goPromote,toggleDraft:toggleDraft,perfDetail:perfDetail};
 rAll();load();
 /* ป๊อปอัปรายชื่อ (#detail-modal): กด Site Code → เด้งปฏิทินถ้าปักวันแล้ว + ปุ่ม filter "ยังไม่มีวันแกรนด์" */
 (function(){var dm=document.getElementById("detail-modal");if(!dm)return;var dt=document.getElementById("detail-table");var noDate=false;
@@ -13149,6 +13149,7 @@ function planCalc_(SITES, RECS) {
     "#tab-cplan .cp-bar input,#tab-cplan .cp-bar select{font:inherit;padding:4px 8px;border:1px solid var(--border2,#c8cdd9);border-radius:8px;background:var(--surface);color:var(--text)}" +
     "#tab-cplan .cp-leg{display:inline-flex;align-items:center;gap:4px;margin-right:8px}#tab-cplan .cp-leg i{display:inline-block;width:14px;height:10px;border-radius:2px}" +
     "#cp-gocal{display:block;font-size:13px;color:var(--text);text-align:left;margin-top:2px}#cp-gocal [onclick^=\"GO.addOn\"]{display:none!important}" +
+    "#cp-gocal.cp-only .go-mcard[class*='-card']:not(.go-total-card),#cp-gocal.cp-only #go-opened{display:none!important}#cp-gocal .cp-onlyn{display:none;color:var(--t2);font-size:12px;margin:0 0 8px}#cp-gocal.cp-only .cp-onlyn{display:block}" +
     "#cp-gocal .cp-gosay{position:sticky;top:8px;z-index:30;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;margin:0 0 10px}" +
     "#tab-cplan .cp-red{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:10px}" +
     "#tab-cplan .cp-amb{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:10px}" +
@@ -14224,7 +14225,17 @@ function planCalc_(SITES, RECS) {
     if (m) { goOpen(m[1]); return; }
     goSay("ปัก / แก้วันเปิด / ยกเลิก / Note / ปัก2-3 — ทำในแท็บ Grand Opening");
   }
+  /* 22 ธ.ค. (จี "เลือก CM แล้วจำนวนสาขาไม่เปลี่ยน"): ปฏิทิน GO ในแท็บนี้แสดงเฉพาะสาขาที่หน้าภาพรวมไซต์กรองแล้ว (CM / ผู้รับเหมา / เดือน / ค้นหา)
+   * ไม่กรองอะไร = ทุกสาขาแบบแท็บ GO · ออกจากแท็บนี้ = เลิกกรอง (แท็บ GO เห็นครบเหมือนเดิม) */
+  var goOnlyLast = null;
+  function goOnly(a) {
+    goOnlyLast = a; if (window.GO && typeof window.GO.only === "function") window.GO.only(a);
+    if (!goBox) return; goBox.classList.toggle("cp-only", !!a);
+    if (!goBox.querySelector(".cp-onlyn")) { var n = document.createElement("div"); n.className = "cp-onlyn"; n.textContent = "แสดงเฉพาะไซต์ตามตัวกรองด้านบน · การ์ด อ.1 / Suggest ปัก / เลื่อน-ยกเลิก / ร้านเปิดแล้ว นับทุกสาขา → ดูในแท็บ Grand Opening"; goBox.insertBefore(n, goBox.firstChild); }
+  }
   function goReturn() {
+    if (window.GO && typeof window.GO.only === "function") window.GO.only(null);
+    if (goBox) goBox.classList.remove("cp-only");
     goHome.forEach(function (p) { var n = (p[1].id && document.getElementById(p[1].id)) || p[1]; if (p[0].parentNode) { p[0].parentNode.insertBefore(n, p[0]); p[0].parentNode.removeChild(p[0]); } });
     goHome = [];
   }
@@ -14234,7 +14245,7 @@ function planCalc_(SITES, RECS) {
     window.showTab = function (t) {
       if (t !== "cplan") goReturn();
       var r = st0.apply(this, arguments);
-      if (t === "cplan" && pmC && pmC.sr.querySelector("slot[name=gocal]")) goBorrow(pmC.host);
+      if (t === "cplan" && pmC && pmC.sr.querySelector("slot[name=gocal]")) { goBorrow(pmC.host); goOnly(goOnlyLast); }
       return r;
     };
     window.showTab.__cpGo = 1;
@@ -14253,6 +14264,8 @@ function planCalc_(SITES, RECS) {
   /** calView ของ Plan Maker (ปุ่ม ปฏิทิน) → ช่อง slot ที่แสดงปฏิทิน GO · ไม่มีปฏิทิน GO (โหลดไม่ขึ้น) = ใช้ปฏิทินต้นฉบับ */
   function goSlot(host, o) {
     if (!goBorrow(host)) return window.calView(o);
+    var c = window.__cm && window.__cm.state && window.__cm.state(), all = (c && c.D && c.D.sites) || [], L = (o && o.sites) || [];
+    goOnly(L.length < all.length ? L.map(function (x) { return x.code || x.id; }) : null);
     var sl = document.createElement("slot"); sl.name = "gocal"; return sl;
   }
   /* ---- แถบปัจจัยเลื่อนวัน (22 ธ.ค. 69 · DESIGN_แถบปัจจัยเลื่อนวัน_2026-12-22.md · จี "ขึ้นแดงให้เห็นก่อน แล้วทำตามที่แนะนำเลย")
