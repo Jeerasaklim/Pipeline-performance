@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=175830" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=181144" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -14370,7 +14370,21 @@ function planCalc_(SITES, RECS) {
   var FX_PIPE = "<svg viewBox='0 0 24 24' width='1.15em' height='1.15em' aria-hidden='true'><path fill='#2F6FA8' d='M22 14h-2v2h-6v-3h2v-2h-2V6a2 2 0 0 0-2-2H4V2H2v8h2V8h6v3H8v2h2v5a2 2 0 0 0 2 2h8v2h2'/></svg>";
   var FX_ROAD = "<svg viewBox='0 0 24 24' width='1.15em' height='1.15em' aria-hidden='true'><path fill='#4A5258' d='M18.1 4.8c-.1-.5-.5-.8-1-.8H13l.2 3h-2.4l.2-3H6.8c-.5 0-.9.4-1 .8l-2.7 14c-.1.6.4 1.2 1 1.2H10l.3-5h3.4l.3 5h5.8c.6 0 1.1-.6 1-1.2zM10.4 13l.2-4h2.6l.2 4z'/></svg>";   // ไอคอน Material Design Icons (Apache 2.0) ชุดเดียวกับต้นฉบับ
   var FX_TOP = { a5: ["🔍", "ตรวจ อ.5"], pipe: [FX_PIPE, "เชื่อมท่อ"], road: [FX_ROAD, "เชื่อมทาง"], water: ["💧", "ขยายเขตประปา"], elec: ["⚡", "ขยายเขตไฟฟ้า"], pre: ["🧱", "Pre-con"] };
-  var FX_CSS = ".n4c{color:#3D3200}.n4c.ok{background:#DDF3E4;color:#0B5D2A}.n4c small{opacity:.8}.n4c.bad b,.n4c.bad span{color:#8C1420}.n4c.risk{background:#FFE8CC}.n4c.risk b,.n4c.risk span{color:#7A3E00}.n4c.rec{background:#FFF4E5}.n4c.rec span{color:#9A4B00}" +
+  var FX_CSS = "#n4bar,#inspbar{display:block;border:1px solid var(--pm-line);border-radius:12px;padding:12px 14px 10px;margin-top:12px;background:var(--pm-card)}" +
+    ".cx-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px}.cx-hd .n4h{font-size:15px;margin:0 4px 0 0}.cx-r{margin-left:auto;font-size:12px;color:var(--pm-mut)}.cx-r .fx-st{font-size:13px;padding:3px 10px;border-radius:999px}" +
+    ".cx-r .fx-st.x{background:#FCDDE0;color:#8C1420}.cx-r .fx-st.q{background:#FFF1D6;color:#7A4A00}.cx-r .fx-st.ok{background:#DDF3E4;color:#0B5D2A}.cx-empty{font-size:13px;color:var(--pm-mut);padding:6px 2px}" +
+    ".cx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.cx-grid .n4c{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border-radius:10px;padding:8px 12px;margin:0;line-height:1.35;border:1px solid transparent;font-size:12px;min-width:0}" +
+    ".cx-grid .n4c b{display:flex;gap:6px;align-items:center;font-size:13.5px}.cx-grid .n4c>span,.cx-grid .n4c small{font-size:12px;opacity:1}.cx-grid .n4c small{color:inherit;opacity:.8}.cx-grid .n4c.un{border:1px dashed #B9B0A6}.cx-grid .n4c.un>span{display:block}" +
+    "#n4bar .fx-res{margin-top:10px;font-size:12.5px}" +
+    ".ix-p{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}.ix-p.bad{background:#FCDDE0;color:#8C1420}.ix-p.risk{background:#FFE8CC;color:#7A3E00}.ix-p.ok,.ix-p.pass{background:#DDF3E4;color:#0B5D2A}.ix-p.n{background:#ECEEF2;color:#4A5568}" +
+    ".ix-trk{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:0 0 8px}.ix-st{border-radius:8px;padding:6px 3px 7px;text-align:center;font-size:11.5px;line-height:1.3;border-top:4px solid;min-width:0}" +
+    ".ix-st b{display:block;font-size:15px}.ix-st span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ix-st i{display:block;font-style:normal;font-weight:700;margin-top:2px;white-space:nowrap}" +
+    ".ix-st.ok{background:#DDF3E4;border-color:#3E9E62;color:#0B5D2A}.ix-st.rec{background:#FFF4E5;border-color:#E8A33D;color:#7A3E00}.ix-st.bad{background:#FCDDE0;border-color:#D3202F;color:#8C1420}.ix-st.risk{background:#FFE8CC;border-color:#E8890C;color:#7A3E00}.ix-st.y{background:#FFF7CC;border-color:#D4B000;color:#5F4B00}.ix-st.n{background:#F1F2F5;border-color:#B8BEC9;color:#5B6472}" +
+    ".ix-row{display:grid;grid-template-columns:150px 1fr auto;gap:10px;align-items:center;padding:7px 2px;border-top:1px solid var(--pm-line);font-size:13px}.ix-row b{background:none;padding:0}.ix-row b.bad{color:#B91C1C}.ix-row b.risk{color:#9A4B00}.ix-row .m{color:var(--pm-mut);font-size:12px;text-align:right}" +
+    ".ix-ft{font-size:11px;color:var(--pm-mut);margin-top:8px;line-height:1.7}.ix-ft .d{display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 3px 0 8px;vertical-align:-1px}.ix-ft .d:first-child{margin-left:0}" +
+    ".ix-ft .d.ok{background:#3E9E62}.ix-ft .d.rec{background:#E8A33D}.ix-ft .d.bad{background:#D3202F}.ix-ft .d.risk{background:#E8890C}.ix-ft .d.y{background:#D4B000}.ix-ft .d.n{background:#B8BEC9}" +
+    "@media(max-width:760px){.ix-trk{grid-template-columns:repeat(5,minmax(0,1fr))}.ix-row{grid-template-columns:1fr}.ix-row .m{text-align:left}}" +
+    ".n4c{color:#3D3200}.n4c.ok{background:#DDF3E4;color:#0B5D2A}.n4c small{opacity:.8}.n4c.bad b,.n4c.bad span{color:#8C1420}.n4c.risk{background:#FFE8CC}.n4c.risk b,.n4c.risk span{color:#7A3E00}.n4c.rec{background:#FFF4E5}.n4c.rec span{color:#9A4B00}" +
     ".fx-res{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:2px}.fx-st{font-weight:700}.fx-st.x{color:#D3202F}.fx-st.q{color:#9A5B00}.fx-st.ok{color:#007A3D}" +
     ".fx-tl{flex-basis:100%;position:relative;height:46px;margin:2px 0 4px;font-size:11px}.fx-row{position:absolute;left:62px;right:0;height:14px}.fx-lab{position:absolute;left:0;width:58px;color:var(--t2,#76655E)}" +
     ".fx-bar{position:absolute;top:0;height:14px;border-radius:4px;font-size:10px;line-height:14px;color:#1F2937;white-space:nowrap;overflow:hidden;padding:0 5px;box-sizing:border-box}.fx-pl{background:#C9D6E8}.fx-ok{background:#7CC59A}.fx-late{background:#E2626E}" +
@@ -14391,11 +14405,11 @@ function planCalc_(SITES, RECS) {
   function fxChip(f) {
     // 22 ธ.ค. 69 จี "มันควรมี Field ให้เค้าเพิ่มเองได้": กดชิป = เปิดช่องกรอกของเรื่องนั้น (data-fxk → fxGo) · ช้ากว่าแผน = แดงทุกเรื่อง
     var T = FX_TOP[f.k], ic = '<i class="n4i">' + T[0] + "</i>", tip = esc((f.src ? "ที่มา: " + f.src : "ยังไม่มีข้อมูล") + (f.add ? " · " + f.add : "") + " · กดเพื่อกรอก/แก้"), dk = ' data-fxk="' + f.k + '"';
-    if (f.st === "n") return '<span class="n4c n4nd"' + dk + ' title="' + tip + '">' + ic + "<span>ไม่ต้อง" + esc(T[1]) + "</span></span>";
-    if (f.st === "u") return '<span class="n4c un"' + dk + ' title="' + tip + '">' + ic + "<span>" + esc(T[1]) + " : " + esc(f.t || "ยังไม่ระบุ") + "</span>" + (fxCanEd() ? "<small>· กดเพื่อกรอก</small>" : "") + "</span>";
+    if (f.st === "n") return '<span class="n4c n4nd"' + dk + ' title="' + tip + '"><b>' + ic + esc(T[1]) + "</b><span>ไม่ต้อง" + esc(T[1]) + "</span></span>";
+    if (f.st === "u") return '<span class="n4c un"' + dk + ' title="' + tip + '"><b>' + ic + esc(T[1]) + "</b><span>" + esc(f.t || "ยังไม่ระบุ") + (fxCanEd() ? " · กดเพื่อกรอก" : "") + "</span></span>";
     var bad = f.late > 0;
-    return '<span class="n4c' + (bad ? " bad" : f.st === "ok" ? " ok" : "") + '"' + dk + ' title="' + tip + '">' + ic + "<b>" + esc(f.k === "a5" && f.st === "y" ? "ต้องตรวจ อ.5" : T[1]) + "</b>" +
-      (f.t ? "<span>" + esc(f.t) + "</span>" : "") + (f.add && (f.st === "y" || !f.used) && f.k !== "pre" ? "<small>· " + esc(f.add) + "</small>" : "") + "</span>";
+    return '<span class="n4c' + (bad ? " bad" : f.st === "ok" ? " ok" : "") + '"' + dk + ' title="' + tip + '"><b>' + ic + esc(f.k === "a5" && f.st === "y" ? "ต้องตรวจ อ.5" : T[1]) + "</b>" +
+      (f.t ? "<span>" + esc(f.t) + "</span>" : "") + (f.add && (f.st === "y" || !f.used) && f.k !== "pre" ? "<small>" + esc(f.add) + "</small>" : "") + "</span>";
   }
   /** แถบเวลา 2 เส้น: แผน (D-47 → ปัก) เทียบ ทำได้จริง (เริ่มก่อสร้างได้ → วันเปิดที่ทำได้) · เส้นวันนี้ + วันปัก */
   function fxTimeline(r) {
@@ -14421,16 +14435,16 @@ function planCalc_(SITES, RECS) {
   }
   function fxBarHtml(code) {
     var G = window.GoCheck, r = G && G.result(code), f = r && G.factors(code, today());
-    var h = '<b class="n4h">ประเด็นที่ต้องติดตามจาก น.4</b>';
-    if (!r || !f) { var g = gas(); return h + '<span class="n4c un"><span>' + (g && g.st === "ok" ? fxNoRes(g, code) : "กำลังโหลดตัวตรวจวันปัก…") + "</span></span>"; }
+    var h = '<div class="cx-hd"><b class="n4h">ประเด็นที่ต้องติดตามจาก น.4</b><span class="cx-r">';
+    if (!r || !f) { var g = gas(); return h + '</span></div><div class="cx-empty">' + (g && g.st === "ok" ? fxNoRes(g, code) : "กำลังโหลดตัวตรวจวันปัก…") + "</div>"; }
     var a5 = f.filter(function (x) { return x.k === "a5"; }), rest = f.filter(function (x) { return x.k !== "a5"; }), of = function (s) { return rest.filter(function (x) { return x.st === s; }); };
-    h += a5.concat(of("y"), of("u"), of("ok"), of("n")).map(fxChip).join("");
+    var chips = '<div class="cx-grid">' + a5.concat(of("y"), of("u"), of("ok"), of("n")).map(fxChip).join("") + "</div>";
     var slow = (r.slow || []).slice(0, 2).map(function (s) { return s.name; }).join(" · ");
     var adds = []; if (r.fs.f_bored) adds.push("เสาเข็มเจาะ +3"); if (r.fs.f_rain) adds.push("หน้าฝน +7"); if (r.fs.f_ny) adds.push("ปีใหม่ +7"); if (r.fs.f_road) adds.push("ทางเชื่อมหน่วยงานใหญ่ +30"); if (r.fs.f_bkk) adds.push("กทม. อ.1 +15"); if (r.fs.f_util) adds.push("ขยายเขต 30 วัน");
-    var st = r.status === "x" ? '<span class="fx-st x">🔴 ทำได้จริง ' + fxDm(r.feas) + " · ช้ากว่าวันปัก " + r.late + " วัน</span>"
-      : r.status === "q" ? '<span class="fx-st q">❔ ข้อมูลยังไม่ครบ — ทำได้จริงอย่างเร็ว ' + fxDm(r.feas) + "</span>"
-      : '<span class="fx-st ok">✓ ทันวันปัก ' + fxDm(r.pin) + " (ทำได้ " + fxDm(r.feas) + ")</span>";
-    h += '<div class="fx-res">' + st + (slow ? "<span>ติด: " + esc(slow) + "</span>" : "") + (adds.length ? '<span class="mut">บวกวัน: ' + esc(adds.join(" · ")) + "</span>" : "") +
+    var st = r.status === "x" ? '<span class="fx-st x">ทำได้จริง ' + fxDm(r.feas) + " · ช้ากว่าวันปัก " + r.late + " วัน</span>"
+      : r.status === "q" ? '<span class="fx-st q">ข้อมูลยังไม่ครบ · ทำได้จริงเร็วสุด ' + fxDm(r.feas) + "</span>"
+      : '<span class="fx-st ok">ทันวันปัก ' + fxDm(r.pin) + " (ทำได้ " + fxDm(r.feas) + ")</span>";
+    h += st + "</span></div>" + chips + '<div class="fx-res">' + (slow ? "<span>ติด: " + esc(slow) + "</span>" : "") + (adds.length ? '<span class="mut">บวกวัน: ' + esc(adds.join(" · ")) + "</span>" : "") +
       (r.unknown && r.unknown.length ? '<span style="color:#9A5B00">ขาด: ' + esc(r.unknown.slice(0, 3).map(function (u) { return u.what + " (" + u.who + ")"; }).join(" · ")) + "</span>" : "") + "</div>";
     return h + fxTimeline(r);
   }
@@ -14558,46 +14572,56 @@ function planCalc_(SITES, RECS) {
       if (v && v[0] === "pass") {
         var d = bkkDay(v[4]); maxPass = Math.max(maxPass, p[0]);
         var over = !opened && end && d > end ? C.diffIso(end, d) : 0;
+        c.st = "ผ่านแล้ว " + fxDm(d); c.s = "✓ " + dmS(d) + (over ? " (+" + over + ")" : "");
         c.cls = over ? "rec" : "ok"; c.t = "✓ ผ่าน " + fxDm(d) + (over ? " · หลังแผน " + over + " วัน" : end ? " · ทันแผน" : "");
         if (over) lateRec++;
         return c;
       }
       var st = !v ? "" : v[0] === "fail" ? "มีข้อไม่ผ่าน " + v[1] + "/" + v[2] : v[0] === "fixed" ? "แก้แล้ว รอตรวจซ้ำ" : "กำลังตรวจ " + v[1] + "/" + v[2];
-      if (opened) { c.t = st || "ไม่มีผลตรวจ"; c.cls = v ? "y" : "n"; return c; }
-      if (end && td > end) { c.late = C.diffIso(end, td); c.cls = "bad"; c.t = "หลุดแผน " + c.late + " วัน · " + (st || "ยังไม่มีผลตรวจ"); late++; return c; }
+      c.st = st;
+      if (opened) { c.t = st || "ไม่มีผลตรวจ"; c.s = v ? (v[0] === "progress" ? v[1] + "/" + v[2] : "ยังไม่ผ่าน") : "—"; c.cls = v ? "y" : "n"; return c; }
+      if (end && td > end) { c.late = C.diffIso(end, td); c.s = "เลย " + c.late + " วัน"; c.cls = "bad"; c.t = "หลุดแผน " + c.late + " วัน · " + (st || "ยังไม่มีผลตรวจ"); late++; return c; }
       if (start && td >= start) {
         if (!now) now = c;
-        if (v) { c.cls = "y"; c.t = st + " · ตามแผน (ถึง " + fxDm(end) + ")"; }
-        else { c.cls = "risk"; c.t = "ควรเริ่มแล้ว · ยังไม่มีผลตรวจ (ถึง " + fxDm(end) + ")"; risk++; }
+        if (v) { c.cls = "y"; c.s = v[0] === "progress" ? "ตรวจ " + v[1] + "/" + v[2] : v[0] === "fail" ? "มีข้อไม่ผ่าน" : "รอตรวจซ้ำ"; c.t = st + " · ตามแผน (ถึง " + fxDm(end) + ")"; }
+        else { c.cls = "risk"; c.s = "ควรเริ่มแล้ว"; c.t = "ควรเริ่มแล้ว · ยังไม่มีผลตรวจ (ถึง " + fxDm(end) + ")"; risk++; }
         return c;
       }
-      c.cls = v ? "y" : "n"; c.t = v ? st + " · เริ่มก่อนแผน" : "ยังไม่ถึง" + (start ? " (เริ่ม " + fxDm(start) + ")" : "");
+      c.cls = v ? "y" : "n"; c.s = v ? "เริ่มก่อนแผน" : start ? "เริ่ม " + dmS(start) : "ยังไม่ถึง"; c.t = v ? st + " · เริ่มก่อนแผน" : "ยังไม่ถึง" + (start ? " (เริ่ม " + fxDm(start) + ")" : "");
       return c;
     });
     var verdict = opened ? "opened" : late ? "late" : risk ? "risk" : "ok";
     return { at: I.at, cells: cells, maxPass: maxPass, late: late, risk: risk, lateRec: lateRec, any: any, opened: opened, verdict: verdict };
   }
+  function dmS(iso) { return iso ? +iso.slice(8, 10) + "/" + +iso.slice(5, 7) : ""; }
+  /* 22 ธ.ค. 69 (จี "หน้าตาไม่สวยเลย ปรับ UI"): การ์ด — หัว + ป้ายสรุป · แถบ 9 งวดเรียงเหมือน progress · รายการเฉพาะงวดที่ต้องตาม (แดง/ส้ม) */
   function inspHtml(code) {
     var I = ST.insp; if (!I) return "";   // เซิร์ฟเวอร์เก่า (ยังไม่มี INSP_sync.gs) = ไม่แสดงแถบ
-    var h = '<b class="n4h">ความคืบหน้าจริงจาก Inspect</b>';
-    if (I.err) return h + '<span class="n4c un"><span>อ่านข้อมูล Inspect ไม่ได้รอบนี้ — ลองโหลดใหม่</span></span>';
-    if (!I.at) return h + '<span class="n4c un"><span>ยังไม่ได้ดึงข้อมูลจาก Inspect (รอตั้งคีย์ + trigger)</span></span>';
+    var hd = function (pills, r) { return '<div class="cx-hd"><b class="n4h">เทียบแผนกับ Inspect</b>' + (pills || "") + '<span class="cx-r">' + (r || "") + "</span></div>"; };
+    var msg = function (t) { return '<div class="cx-empty">' + t + "</div>"; };
+    if (I.err) return hd() + msg("อ่านข้อมูล Inspect ไม่ได้รอบนี้ — ลองโหลดใหม่");
+    if (!I.at) return hd() + msg("ยังไม่ได้ดึงข้อมูลจาก Inspect (รอตั้งคีย์ + trigger)");
     var S = inspSum(code);
-    if (!S || !S.any) return h + '<span class="n4c un"><span>ไซต์นี้ยังไม่มีผลตรวจงวดก่อสร้างใน Inspect (หรือไม่มี Tcode ให้จับคู่)</span></span><span class="mut" style="font-size:11px">ข้อมูล Inspect ณ ' + esc(S ? S.at : I.at) + "</span>";
-    var bad = S.cells.filter(function (c) { return c.cls === "bad"; }), rk = S.cells.filter(function (c) { return c.cls === "risk"; });
-    var vd = S.verdict === "late" ? '<span class="n4c bad"><b>🔴 หลุดแผน ' + bad.length + ' งวด</b><span>' + esc(bad.map(function (c) { return "งวด " + c.n + " " + c.name + " เลย " + c.late + " วัน"; }).join(" · ")) + "</span></span>"
-      : S.verdict === "risk" ? '<span class="n4c risk"><b>🟠 เสี่ยงหลุดแผน</b><span>' + esc(rk.map(function (c) { return "งวด " + c.n + " " + c.name + " ควรเริ่มแล้ว (จบ " + fxDm(c.end) + ") แต่ Inspect ยังไม่มีผลตรวจ"; }).join(" · ")) + "</span></span>"
-      : S.verdict === "ok" ? '<span class="n4c ok"><b>🟢 ทันแผน</b><span>ทุกงวดที่ถึงกำหนดแล้วผ่านใน Inspect</span></span>' : "";
-    return h + vd + '<br>' + S.cells.map(function (c) {
-      return '<span class="n4c' + (c.cls === "bad" ? " bad" : c.cls === "ok" ? " ok" : c.cls === "rec" ? " rec" : c.cls === "risk" ? " risk" : c.cls === "n" ? " n4nd" : "") + '" title="' + esc("งวด " + c.n + " " + c.name + (c.end ? " · แผนจบ " + fxDm(c.end) : "")) + '"><b>' + c.n + " " + esc(c.name) + "</b><span>" + esc(c.t) + "</span></span>";
-    }).join("") + '<span class="mut" style="font-size:11px">ข้อมูล Inspect ณ ' + esc(S.at) + " (ดึงทุก 1 ชม.) · แผน = แผน 47 วันจากวันปัก · หลุดแผน = เลยวันจบตามแผนแล้วยังไม่ผ่านใน Inspect · ผ่านหลังแผน = นับจากวันที่ CM บันทึก (อาจช้ากว่าวันงานเสร็จจริง)</span>";
+    if (!S || !S.any) return hd("", "Inspect ณ " + esc(S ? S.at : I.at)) + msg("ไซต์นี้ยังไม่มีผลตรวจงวดก่อสร้างใน Inspect (หรือไม่มี Tcode ให้จับคู่)");
+    var bad = S.cells.filter(function (c) { return c.cls === "bad"; }), rk = S.cells.filter(function (c) { return c.cls === "risk"; }), ok = S.cells.filter(function (c) { return c.cls === "ok" || c.cls === "rec"; });
+    var pill = function (cls, t) { return '<span class="ix-p ' + cls + '">' + t + "</span>"; };
+    var pills = S.opened ? pill("n", "เปิดร้านแล้ว · ไม่ฟ้องหลุดแผน") : (bad.length ? pill("bad", "หลุดแผน " + bad.length + " งวด") : "") + (rk.length ? pill("risk", "เสี่ยง " + rk.length) : "") + (!bad.length && !rk.length ? pill("ok", "ทันแผน") : "");
+    pills += pill("pass", "ผ่าน " + ok.length + "/9");
+    var trk = '<div class="ix-trk">' + S.cells.map(function (c) {
+      return '<div class="ix-st ' + c.cls + '" title="' + esc("งวด " + c.n + " " + c.name + " · " + c.t + (c.end ? " · แผน " + fxDm(c.start) + "–" + fxDm(c.end) : "")) + '"><b>' + c.n + "</b><span>" + esc(c.name) + "</span><i>" + esc(c.s || "") + "</i></div>";
+    }).join("") + "</div>";
+    var list = bad.concat(rk).map(function (c) {
+      return '<div class="ix-row"><b class="' + c.cls + '">' + c.n + " " + esc(c.name) + "</b><span>" + esc(c.cls === "risk" ? "ควรเริ่มแล้ว · ยังไม่มีผลตรวจ" : c.st || "ยังไม่มีผลตรวจใน Inspect") + '</span><span class="m">แผนจบ ' + dmS(c.end) + (c.late ? " · เลย " + c.late + " วัน" : "") + "</span></div>";
+    }).join("");
+    return hd(pills, "Inspect ณ " + esc(String(S.at).slice(8, 10).replace(/^0/, "") + "/" + +String(S.at).slice(5, 7) + " " + String(S.at).slice(11, 16))) + trk + list +
+      '<div class="ix-ft"><i class="d ok"></i>ผ่านใน Inspect <i class="d rec"></i>ผ่านหลังแผน (นับจากวันที่ CM บันทึก) <i class="d bad"></i>เลยวันจบตามแผนแล้วยังไม่ผ่าน <i class="d risk"></i>ถึงกรอบแผนแล้ว ยังไม่มีผลตรวจ <i class="d y"></i>กำลังตรวจ <i class="d n"></i>ยังไม่ถึง · แผน 47 วันจากวันปัก · ดึงทุก 1 ชม.</div>';
   }
   /* 22 ธ.ค. 69: ไซต์เปิดร้านแล้ว = ไม่ฟ้องหลุดแผน (ป้ายท้ายแถวใน Gantt อ่าน window.__cpNoLate — build patch PM_PATCH_SITE) */
   function siteOpened(code) { var s = sites().filter(function (x) { return x.code === code; })[0]; return !!(s && (s.opened || (s.chk && s.chk.opened))); }
   function inspPaint(sr, hd) {
     var b = sr.getElementById("inspbar"), sig = ST.pmSite + "|" + ((ST.insp || {}).at || "") + "|" + today() + "|" + ST.rows.length;
     if (!ST.insp) { if (b) b.remove(); return; }
-    if (!b || b.parentNode !== hd) { if (b) b.remove(); b = document.createElement("div"); b.id = "inspbar"; b.style.cssText = "margin-top:8px"; var ed = sr.getElementById("fx-ed"); if (ed && ed.parentNode === hd) hd.insertBefore(b, ed); else hd.appendChild(b); sig += "|new"; }
+    if (!b || b.parentNode !== hd) { if (b) b.remove(); b = document.createElement("div"); b.id = "inspbar"; var ed = sr.getElementById("fx-ed"); if (ed && ed.parentNode === hd) hd.insertBefore(b, ed); else hd.appendChild(b); sig += "|new"; }
     if (b.getAttribute("data-sig") !== sig) { b.setAttribute("data-sig", sig); b.innerHTML = inspHtml(ST.pmSite); }
   }
   /** ภาพรวม: ป้าย "Inspect งวด N" ข้างลิงก์ชื่อไซต์ (งวดสูงสุดที่ผ่าน · แดงถ้ามีงวดเลยแผน) */
