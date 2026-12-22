@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=092240" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=092530" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -12850,6 +12850,7 @@ render();
     "#tab-cplan .pm-head{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:flex-end}" +
     "#tab-cplan input.pm-in{font:inherit;font-size:12px;border:1px solid #d6d0c4;border-radius:6px;padding:2px 6px;background:var(--surface);color:var(--text)}#tab-cplan input.pm-in:disabled,#tab-cplan input.rm:disabled,#tab-cplan .pm-pre:disabled{background:transparent;border-color:transparent;color:var(--text)}" +
     "#tab-cplan details.pm-dd{position:relative}#tab-cplan details.pm-dd summary{cursor:pointer;border:1px solid var(--border2,#c8cdd9);border-radius:8px;padding:3px 10px;background:var(--surface);color:var(--text)}#tab-cplan details.pm-dd>div{position:absolute;z-index:20;top:28px;left:0;background:var(--surface);border:1px solid var(--border2,#c8cdd9);border-radius:8px;padding:6px 10px;box-shadow:0 6px 18px rgba(0,0,0,.12);white-space:nowrap}#tab-cplan details.pm-dd label{display:block;padding:2px 0;color:var(--text)}" +
+    "@media print{body[data-cp-print] header,body[data-cp-print] nav,body[data-cp-print] .tab-panel:not(#tab-cplan),body[data-cp-print] #tab-cplan .page-head,body[data-cp-print] #tab-cplan .cp-btn,body[data-cp-print] #tab-cplan .pm-tabs,body[data-cp-print] #tab-cplan .cp-bar select,body[data-cp-print] #tab-cplan .cp-bar input:not([type=checkbox]){display:none!important}body[data-cp-print=ov] #cp-det,body[data-cp-print=det] #cp-body>*:not(#cp-det){display:none!important}body[data-cp-print] #tab-cplan .cp-wrap{max-height:none!important;overflow:visible!important}body[data-cp-print] *{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A3 landscape;margin:8mm}}" +
     "#tab-cplan table.cp-im{border-collapse:collapse;font-size:12px}#tab-cplan .cp-im td,#tab-cplan .cp-im th{border:1px solid var(--border2,#e5e7eb);padding:3px 6px;text-align:left}#tab-cplan .cp-im .bad{background:#fef2f2;color:#991b1b}#tab-cplan .cp-im .ok{color:#15803d}";
   document.head.appendChild(css);
 
@@ -12870,8 +12871,8 @@ render();
   function noAct() { return ST.st !== "ok"; }   // อ่านวันทำจริงไม่ได้/โหมด dev → แสดงแผนอย่างเดียว ห้ามระบายว่าช้า
 
   /* ---- โหลด ---- */
-  function get(action) {
-    var u = window.DPT_GAS_URL, url = u + (u.indexOf("?") < 0 ? "?" : "&") + "action=" + action + "&token=" + encodeURIComponent(window.DPT_ID_TOKEN || "");
+  function get(action, extra) {
+    var u = window.DPT_GAS_URL, url = u + (u.indexOf("?") < 0 ? "?" : "&") + "action=" + action + (extra || "") + "&token=" + encodeURIComponent(window.DPT_ID_TOKEN || "");
     return (typeof window.DPT_hedgedGet === "function" ? window.DPT_hedgedGet(url) : fetch(url, { redirect: "follow" }).then(function (r) { return r.json(); }));
   }
   function load() {
@@ -13006,6 +13007,7 @@ render();
       '<select id="cp-rng"><option value="all"' + (ST.rng === "all" ? " selected" : "") + '>ทุกไซต์ที่ปักแล้ว</option><option value="near"' + (ST.rng === "near" ? " selected" : "") + ">กำลังสร้าง / เริ่มใน 30 วัน</option></select>" +
       '<select id="cp-scale">' + [["day", "รายวัน"], ["2d", "ราย 2 วัน"], ["week", "รายสัปดาห์"]].map(function (x) { return '<option value="' + x[0] + '"' + (ST.scale === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>" +
       '<label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="cp-tdl"' + (ST.tdl ? " checked" : "") + '><i class="pm-ln" style="display:inline-block;width:4px;height:14px"></i>เส้นวันนี้</label>' + zoomBox() +
+      '<button type="button" class="cp-btn" id="cp-csv" title="แผน + วันทำจริง ทุกไซต์ที่แสดงอยู่ (ไม่รวมที่ซ่อน)">ส่งออก CSV</button><button type="button" class="cp-btn" id="cp-print" title="พิมพ์ หรือเลือก Save as PDF">พิมพ์ / PDF</button>' +
       (ST.me.sys && !m.sim ? '<button type="button" class="cp-btn" id="cp-imp">ย้ายข้อมูลจาก Plan Maker</button>' : "") + "</span></div>";
     h += '<div class="cp-bar" style="font-size:11.5px"><span class="cp-leg"><i class="pm-pl"></i>แผน (ป้าย C = วันเริ่ม/จบงานงวด · C9 ส่งมอบให้ Set up · G = Grand Opening)</span><span class="cp-leg"><i class="pm-ok"></i>ทำจริง ไม่เกินแผน</span><span class="cp-leg"><i class="pm-late"></i>ทำจริง เลยแผน</span><span style="margin-left:auto">ข้อมูล ณ ' + esc(ST.at || "—") + "</span></div>";
     if (ST.imp) h += impHtml();
@@ -13142,7 +13144,7 @@ render();
       "<div>" + lab("CM ผู้ดูแลไซต์") + (ST.me.admin && !m.sim && !ST.legacy ? '<select id="cp-dcm" style="font:inherit">' + cmOpts(cid) + "</select>" : "<b>" + esc(cid ? cmName(cid) : "— ยังไม่ผูก —") + "</b>") + "</div>" +
       "<div>" + lab("ผู้ติดต่อ ผรม.") + '<input class="pm-in" id="cp-cn" value="' + esc(con[0] || "") + '" placeholder="ชื่อผู้ติดต่อ"' + (conOk ? "" : " disabled") + ' style="width:130px"> <input class="pm-in" id="cp-ct" value="' + esc(con[1] || "") + '" placeholder="เบอร์โทร"' + (conOk ? "" : " disabled") + ' style="width:110px"></div>' +
       "<div>" + lab("วันส่งมอบพื้นที่ · Grand Opening") + "<b>" + esc(dmyFull(C.addIso(s.pin, -6))) + " · " + esc(dmyFull(s.pin)) + "</b></div>" +
-      '<div style="margin-left:auto;text-align:right">' + (cs ? '<button type="button" class="cp-btn' + (editing ? "" : " pri") + '" id="cp-edit">' + (editing ? "เลิกแก้ไข" : "แก้ไขไซต์นี้") + "</button> " : "") + '<button type="button" class="cp-btn" id="cp-close">ปิด ✕</button>' +
+      '<div style="margin-left:auto;text-align:right"><button type="button" class="cp-btn" id="cp-hist">ประวัติ</button> <button type="button" class="cp-btn" id="cp-print2">พิมพ์ / PDF</button> ' + (cs ? '<button type="button" class="cp-btn' + (editing ? "" : " pri") + '" id="cp-edit">' + (editing ? "เลิกแก้ไข" : "แก้ไขไซต์นี้") + "</button> " : "") + '<button type="button" class="cp-btn" id="cp-close">ปิด ✕</button>' +
       '<div style="font-size:11px;color:var(--t3);margin-top:4px">Last update ' + esc(up || "—") + "</div></div></div>";
     h += '<div style="font-size:12px;margin:6px 0">' + (s.chk.status === "x" ? '<span style="color:#b91c1c">⚠️ ตัวตรวจวันปัก: ทำได้จริง ' + esc(dmy(s.chk.feas)) + " (ช้า " + s.chk.late + " วัน" + (s.chk.slow.length ? " · ติด " + esc(s.chk.slow.map(function (x) { return x.name; }).slice(0, 2).join(", ")) : "") + ")</span>" : s.chk.status === "q" ? '<span style="color:#92400e">❔ ตัวตรวจวันปัก: ข้อมูลไม่ครบ</span>' : '<span style="color:#15803d">✓ ตัวตรวจวันปัก: ทันวันปัก</span>') +
       ' · <span style="color:var(--t2)">' + (ST.st !== "ok" ? "ยังแก้ไม่ได้ — อ่านข้อมูลจากเซิร์ฟเวอร์ไม่ได้" : m.cm === "precon" && !m.admin ? "CM-Precon: แก้ได้เฉพาะ Pre-con (P1–P3) · คลิกช่องวันเพื่อติ๊กวันทำจริง" : editing ? "กำลังแก้ไข — คลิกช่องวันในแถวงานเพื่อติ๊ก/ยกเลิก <b>วันทำจริง</b> · บันทึกเองทันที" : cs ? 'โหมดดู — กด "แก้ไขไซต์นี้" ก่อนแก้' : "ดูอย่างเดียว (แก้ได้: Admin ทุกไซต์ · CM เฉพาะไซต์ที่ผูก)") + '</span> <span id="cp-msg"></span></div>';
@@ -13189,9 +13191,51 @@ render();
       h += row(p, no, (p.sub ? "&nbsp;&nbsp;" : "") + esc(p.name), esc(dmyFull(p.start)), "(" + p.d + ")", !p.sub && !p.setup);
     });
     h += "</tbody></table></div>";
+    if (ST.hist && ST.hist.code === s.code) h += histHtml(s);
     h += '<div style="margin-top:8px;font-size:12.5px">หมายเหตุ:<br><textarea id="cp-note" rows="2" maxlength="300"' + (canCell(s.code, 0, "note") ? "" : " disabled") + ' style="font:inherit;width:min(700px,95%);padding:4px 8px;border:1px solid var(--border2,#c8cdd9);border-radius:8px;background:var(--surface);color:var(--text)">' + esc(d0r.note || "") + "</textarea></div>";
     return h + "</div>";
   }
+
+  /* ---- ประวัติการแก้ 30 ครั้ง + ย้อนกลับ (แบบปุ่ม "ประวัติ" ของต้นฉบับ · อ่านจากแท็บ Audit) ---- */
+  var KIND_TH = { act: "วันทำจริง", pln: "แผน ผรม.", rem: "หมายเหตุงาน", note: "หมายเหตุ", men: "กำลังพล", pre: "แผน Pre-con", con: "ผู้ติดต่อ ผรม.", prc: "ผรม. Pre-con", insp: "การตรวจ" };
+  function taskName(t) { t = +t; if (!t) return "ไซต์"; var p = C.PRE.filter(function (x) { return x.t === t; })[0] || C.TASKS.filter(function (x) { return x.t === t; })[0]; return p ? p.name : "งาน " + t; }
+  function histLoad(code) {
+    if (!live()) { ST.hist = { code: code, st: "err", err: "โหมดนี้ไม่ได้ต่อเซิร์ฟเวอร์" }; redraw(); return; }
+    ST.hist = { code: code, st: "loading" }; redraw();
+    get("planHistory", "&code=" + encodeURIComponent(code)).then(function (j) {
+      if (!j || !j.ok || !Array.isArray(j.rows)) throw new Error((j && j.error) || "เซิร์ฟเวอร์ยังไม่มี planHistory — Deploy Apps Script เวอร์ชันใหม่");
+      ST.hist = { code: code, st: "ok", rows: j.rows }; redraw();
+    }).catch(function (e) { ST.hist = { code: code, st: "err", err: String((e && e.message) || e) }; redraw(); });
+  }
+  function short(v, kind) { if (!v) return "—"; if (kind === "act" || kind === "pln") { var d = C.days(v); return d.length + " วัน" + (d.length ? " (" + th(d[0]) + (d.length > 1 ? "–" + th(d[d.length - 1]) : "") + ")" : ""); } return v.length > 60 ? v.slice(0, 60) + "…" : v; }
+  function histHtml(s) {
+    var H = ST.hist, h = '<div class="cp-det" style="margin-top:10px"><b>ประวัติการแก้ 30 ครั้งล่าสุด</b> <span style="font-size:12px;color:var(--t2)">— จากบันทึก Audit · "ย้อนค่านี้" = ใส่ค่าก่อนแก้กลับ (ทำได้เมื่อค่าปัจจุบันยังเป็นค่าหลังแก้ ไม่ทับของที่คนอื่นแก้ต่อ)</span> <button type="button" class="cp-btn" id="cp-histx" style="float:right">ปิด ✕</button>';
+    if (H.st === "loading") return h + '<div class="cp-amb" style="margin-top:8px">⏳ กำลังโหลด …</div></div>';
+    if (H.st === "err") return h + '<div class="cp-red" style="margin-top:8px">⛔ ' + esc(H.err) + "</div></div>";
+    if (!H.rows.length) return h + '<div style="margin-top:8px;font-size:12.5px">ยังไม่มีการแก้ในแอปนี้</div></div>';
+    h += '<div class="cp-wrap" style="margin-top:8px;max-height:320px"><table class="cp-im"><thead><tr><th>เวลา</th><th>โดย</th><th>งาน</th><th>ช่อง</th><th>ก่อน</th><th>หลัง</th><th></th></tr></thead><tbody>';
+    H.rows.forEach(function (r, i) {
+      var cur = ((ST.ix[s.code] || {})[r.t] || {})[r.kind] || "", ok = cur === r.val && r.old !== r.val && canCell(s.code, r.t, r.kind);
+      h += "<tr><td>" + esc(r.at) + "</td><td>" + esc(r.who) + "</td><td>" + esc(taskName(r.t)) + "</td><td>" + esc(KIND_TH[r.kind] || r.kind) + "</td><td>" + esc(short(r.old, r.kind)) + "</td><td>" + esc(short(r.val, r.kind)) + "</td><td>" + (ok ? '<button type="button" class="cp-btn" data-undo="' + i + '">ย้อนค่านี้</button>' : "") + "</td></tr>";
+    });
+    return h + "</tbody></table></div></div>";
+  }
+  /* ---- ส่งออก CSV (แทน Export ของต้นฉบับ) · พิมพ์/PDF ด้วยเบราว์เซอร์ ---- */
+  function csvCell(v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function exportCsv() {
+    var list = shown(sites()).filter(function (s) { return !s._hid; }), rows = [["site_code", "สาขา", "จังหวัด", "ผู้รับเหมา", "CM", "Grand Opening", "ลำดับงาน", "งาน", "แผนเริ่ม", "แผนจบ", "จำนวนวันแผน", "วันทำจริง (จำนวน)", "ทำจริงวันแรก", "ทำจริงวันสุดท้าย", "กำลังพล", "หมายเหตุงาน"]];
+    list.forEach(function (s) {
+      C.preOf(s.data).concat(s.plan).forEach(function (p) {
+        var v = s.data[p.t] || {}, a = C.days(v.act);
+        if (p.pre && !p.d && !a.length) return;
+        rows.push([s.code, s.name, s.prov, s.prm, cmName(cmOfSite(s.code)), s.pin, p.pre ? "P" + p.t : p.t, p.name, p.start, p.end, p.d || "", a.length, a[0] || "", a[a.length - 1] || "", v.men || "", v.rem || ""]);
+      });
+    });
+    var blob = new Blob(["\ufeff" + rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "แผนงานก่อสร้าง_" + today() + ".csv"; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function printPart(sel) { document.body.setAttribute("data-cp-print", sel); window.print(); setTimeout(function () { document.body.removeAttribute("data-cp-print"); }, 500); }
 
   /* ---- ย้ายจาก Plan Maker (admin) ---- */
   function impStart() {
@@ -13335,6 +13379,12 @@ render();
     Array.prototype.forEach.call(el.querySelectorAll("[data-imp]"), function (inp) { inp.onchange = function () { var p = ST.imp.rows[+inp.getAttribute("data-imp")]; p.code = inp.value.trim().toUpperCase(); p.manual = true; render(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("tr.cp-row"), function (tr) { tr.onclick = function () { var c = tr.getAttribute("data-code"); ST.sel = ST.sel === c ? "" : c; ST.editSite = ""; render(); var d = document.getElementById("cp-det"); if (d && ST.sel) d.scrollIntoView({ behavior: "smooth", block: "nearest" }); }; });
     var cl = el.querySelector("#cp-close"); if (cl) cl.onclick = function () { ST.sel = ""; ST.editSite = ""; render(); };
+    one("#cp-hist", function (b) { b.onclick = function () { if (ST.hist && ST.hist.code === ST.sel) { ST.hist = null; redraw(); } else histLoad(ST.sel); }; });
+    one("#cp-histx", function (b) { b.onclick = function () { ST.hist = null; redraw(); }; });
+    all("[data-undo]", function (b) { b.onclick = function () { var r = ST.hist.rows[+b.getAttribute("data-undo")]; if (!window.confirm("ย้อน " + (KIND_TH[r.kind] || r.kind) + " · " + taskName(r.t) + " กลับเป็นค่าก่อนแก้?")) return; setVal(ST.sel, r.t, r.kind, r.old); save(ST.sel, r.t, r.kind, { value: r.old }); ST.hist = null; redraw(); }; });
+    one("#cp-csv", function (b) { b.onclick = exportCsv; });
+    one("#cp-print", function (b) { b.onclick = function () { printPart("ov"); }; });
+    one("#cp-print2", function (b) { b.onclick = function () { printPart("det"); }; });
     one("#cp-edit", function (b) { b.onclick = function () { ST.editSite = ST.editSite === ST.sel ? "" : ST.sel; redraw(); }; });
     one("#cp-pre", function (x) { x.onchange = function () { ST.showPre = x.checked; redraw(); }; });
     one("#cp-main", function (x) { x.onchange = function () { ST.showMain = x.checked; redraw(); }; });
