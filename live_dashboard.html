@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=095934" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=101823" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -6533,6 +6533,12 @@ setTimeout(applyBoard,300);
       if (!ids[id]) { noCm++; return; } if (!c) { noSite++; return; } cmSites.push([c, id]); });
     return { cms, cmSites, noSite, noCm };
   }
+  /** รหัสไซต์ Plan Maker ที่ผูก CM ไว้ (cm_sites) แต่ไม่มีแถวในแท็บ plans — ต้องจับคู่ Site Code ด้วย ไม่งั้นการผูก CM หลุด (22 ธ.ค.: 76/88 ไซต์) */
+  function pmLinkOnly(raw, links) {
+    const have = new Set((raw || []).map(r => String(r[0] || ""))), out = [];
+    (links || []).forEach(r => { const id = String(r[0] || ""); if (id && !have.has(id) && out.indexOf(id) < 0) out.push(id); });
+    return out;
+  }
   /** "" = ผ่าน · อื่น ๆ = เหตุผลที่ไม่ผ่าน (สำเนาใน GO_webapp.gs planCheck_) */
   function checkWrite(b) {
     b = b || {}; const code = String(b.code || ""), t = String(b.t || ""), kind = String(b.kind || ""), v = String(b.value == null ? "" : b.value);
@@ -6686,7 +6692,7 @@ setTimeout(applyBoard,300);
     if (p.prc) out.push([code, "0", "prc", p.prc]);
     return out;
   }
-  return { TASKS, MARKS, GO_K, planOf, marksOf, serialIso, isoSerial, addIso, diffIso, isIso, days, taskStatus, summary, index, toggleDay, applyDay, checkWrite, parsePM, pmMatch, importRows, norm, xlsxStrings, xlsxRows, cmSites, unzip, pmSiteMatch, km, ovLabels, payCps, ovActual, PRE, INSP, preOf, canEdit, pmCmRows };
+  return { TASKS, MARKS, GO_K, planOf, marksOf, serialIso, isoSerial, addIso, diffIso, isIso, days, taskStatus, summary, index, toggleDay, applyDay, checkWrite, parsePM, pmMatch, importRows, norm, xlsxStrings, xlsxRows, cmSites, unzip, pmSiteMatch, km, ovLabels, payCps, ovActual, PRE, INSP, preOf, canEdit, pmCmRows, pmLinkOnly };
 });
 
 </script>
@@ -13384,11 +13390,13 @@ render();
   /* แปลงแถว Plan Maker + (ถ้ามี) รายชื่อจาก Excel → จับคู่ · รหัสที่คนพิมพ์เองคงไว้ · prefill เฉพาะชื่อตรง (exact) หรือพิกัดตรงสาขาเดียว (loc) */
   function impMap() {
     var I = ST.imp, keep = {}; (I.rows || []).forEach(function (p) { if (p.manual) keep[p.id] = p.code; });
-    I.rows = I.raw.map(function (r) {
+    /* ไซต์ที่ CM ผูกไว้แต่ยังไม่มีแผนใน Plan Maker → ใส่เป็นแถวว่าง ให้จับคู่ Site Code แบบเดียวกัน (ไม่มีข้อมูลแผนให้นำเข้า · ใช้ผูก CM อย่างเดียว) */
+    var link = C.pmLinkOnly(I.raw, I.cmLinks).map(function (id) { return [id, "", "", "", "", true]; });
+    I.rows = I.raw.concat(link).map(function (r) {
       var inf = I.info && Object.prototype.hasOwnProperty.call(I.info, r[0]) ? I.info[r[0]] : null, p = C.parsePM(r[0], r[1], r[2], inf);
       var mt = C.pmSiteMatch({ name: p.name, ll: inf && inf.ll }, I.base); p.mt = mt; p.fromXl = !!(inf && !C.parsePM(r[0], r[1], r[2]).name);
       if (Object.prototype.hasOwnProperty.call(keep, p.id)) { p.code = keep[p.id]; p.manual = true; } else p.code = mt.how === "exact" || mt.how === "loc" ? mt.code : "";
-      p.upd = r[4] || ""; return p;
+      p.upd = r[4] || ""; p.linkOnly = !!r[5]; return p;
     });
   }
   function sha12(txt) { return crypto.subtle.digest("SHA-1", new TextEncoder().encode(txt)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ("0" + x.toString(16)).slice(-2); }).join("").slice(0, 12); }); }
@@ -13406,8 +13414,8 @@ render();
       })
       .then(function (pairs) {
         var info = Object.create(null); pairs.forEach(function (p) { if (!info[p[0]]) info[p[0]] = p[1]; });
-        var hit = I.raw.filter(function (r) { return info[r[0]]; }).length;
-        I.info = info; I.xl = "✓ " + file.name + " · " + pairs.length + " ไซต์ · ตรงกับ Plan Maker " + hit + " / " + I.raw.length; impMap(); render();
+        var ids = I.raw.map(function (r) { return r[0]; }).concat(C.pmLinkOnly(I.raw, I.cmLinks)), hit = ids.filter(function (id) { return info[id]; }).length;
+        I.info = info; I.xl = "✓ " + file.name + " · " + pairs.length + " ไซต์ · ตรงกับ Plan Maker " + hit + " / " + ids.length + " (มีแผน " + I.raw.length + " · ผูก CM อย่างเดียว " + (ids.length - I.raw.length) + ")"; impMap(); render();
       })
       .catch(function (e) { I.xl = "⛔ อ่านไฟล์ไม่ได้: " + ((e && e.message) || e); render(); });
   }
@@ -13436,7 +13444,7 @@ render();
         nOk++;
       }
       p.flags = flags;
-      h += "<tr><td>" + esc(p.name || "(ไม่มีชื่อ · " + p.id + ")") + (p.fromXl ? ' <span title="ชื่อจากไฟล์ Excel">📄</span>' : "") + "</td><td>" + esc(p.con) + "</td><td>" + esc(th(p.go)) + "</td><td>" + p.nAct + ' วัน</td><td><input data-imp="' + i + '" list="cp-codes" value="' + esc(p.code) + '" style="font:inherit;width:110px"></td><td>' + esc(nameOf[p.code] || "") + "</td><td>" + esc(th(pin)) + "</td><td>" + esc(prm) + '</td><td class="' + (flags.length ? "bad" : "ok") + '">' + (flags.length ? esc(flags.join(" · ")) : "✓") + "</td></tr>";
+      h += "<tr><td>" + esc(p.name || "(ไม่มีชื่อ · " + p.id + ")") + (p.fromXl ? ' <span title="ชื่อจากไฟล์ Excel">📄</span>' : "") + (p.linkOnly ? ' <span style="font-size:11px;color:var(--t3)">(ผูก CM อย่างเดียว · ไม่มีแผน)</span>' : "") + "</td><td>" + esc(p.con) + "</td><td>" + esc(th(p.go)) + "</td><td>" + p.nAct + ' วัน</td><td><input data-imp="' + i + '" list="cp-codes" value="' + esc(p.code) + '" style="font:inherit;width:110px"></td><td>' + esc(nameOf[p.code] || "") + "</td><td>" + esc(th(pin)) + "</td><td>" + esc(prm) + '</td><td class="' + (flags.length ? "bad" : "ok") + '">' + (flags.length ? esc(flags.join(" · ")) : "✓") + "</td></tr>";
     });
     var cmr = impCm();
     h += '</tbody></table></div><div style="margin-top:8px;font-size:12.5px">รายชื่อ CM จาก Plan Maker: <b>' + cmr.cms.length + "</b> คน · ผูกไซต์ได้ <b>" + cmr.cmSites.length + "</b> ไซต์" + (cmr.noSite ? " · ไซต์ที่ยังไม่มี Site Code " + cmr.noSite + " (ไม่ผูก)" : "") + (cmr.noCm ? " · ผูกกับ CM ที่ไม่มีในรายชื่อ " + cmr.noCm : "") + ' <span style="color:var(--t2)">— เพิ่มอย่างเดียว คนที่มีแล้ว/ไซต์ที่ผูกแล้วข้าม</span></div>' +
