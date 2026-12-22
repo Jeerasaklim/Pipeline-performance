@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=141415" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=141759" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -6285,13 +6285,16 @@ setTimeout(applyBoard,300);
    * pile / demod: งาน "กรอกฟอร์ม น.4" แถวล่าสุด คอลัมน์ D–E · regex คัดจาก CJX-OS apps/pipeline/build-local-extra.cjs (n4X) — เช็กคำปฏิเสธก่อน
    * a5: กติกาเดียวกับ o5Html (src/o1-tab.js): M "ยืนยันหลังได้ อ.1" ล่าสุดชนะ · ไม่มีใช้ L ล่าสุด · ไม่มีทั้งคู่ = "" */
   function parseGrLog(j) {
-    const out = {}, last = {}, o5 = {}, o5c = {};
+    const out = {}, last = {}, o5 = {}, o5c = {}, rdl = {}, ppl = {};
     if (!j || !j.rows) return out;
     const types = j.types || [];
     j.rows.forEach(r => {
       const c = String(r[0] || "").trim(); if (!c) return; const ts = String(r[1] || "");
       if (r[11] && (!o5[c] || o5[c].ts <= ts)) o5[c] = { ts: ts, v: String(r[11]) };
       if (r[12] && (!o5c[c] || o5c[c].ts <= ts)) o5c[c] = { ts: ts, v: String(r[12]) };
+      // 22 ธ.ค. 69: ทางเชื่อม (G) + หมายเหตุ (H) · เชื่อมท่อ (I) + หมายเหตุ (J) — ค่าล่าสุดที่ไม่ว่าง ทุกประเภทงาน (มีแถว "ยืนยันทางเชื่อม" ด้วย)
+      if (r[6] && (!rdl[c] || rdl[c].ts <= ts)) rdl[c] = { ts: ts, v: String(r[6]).trim(), note: String(r[7] || "").trim() };
+      if (r[8] && (!ppl[c] || ppl[c].ts <= ts)) ppl[c] = { ts: ts, v: String(r[8]).trim(), note: String(r[9] || "").trim() };
       if (!/กรอกฟอร์ม น\.4/.test(String(types[r[2]] || ""))) return;
       if (!last[c] || last[c].ts <= ts) last[c] = { ts: ts, t: [3, 4].map(i => String(r[i] || "")).join(" ").replace(/\s+/g, " ") };
     });
@@ -6305,7 +6308,25 @@ setTimeout(applyBoard,300);
       const v = (o5c[c] || o5[c]).v; out[c] = out[c] || {};
       out[c].a5 = /ไม่\s*ตรวจ/.test(v) ? "ไม่ใช่" : /ตรวจ/.test(v) ? "ใช่" : "";
     });
+    Object.keys(rdl).forEach(c => { out[c] = out[c] || {}; out[c].road = { v: rdl[c].v, note: rdl[c].note }; });
+    Object.keys(ppl).forEach(c => { out[c] = out[c] || {}; out[c].pipe = { v: ppl[c].v, note: ppl[c].note }; });
     return out;
+  }
+  /* 22 ธ.ค. 69 (จี "ทำเลย"): ทางเชื่อม / เชื่อมท่อ จาก น.4 → ค่าแบบเดียวกับที่กรอกในแอป (RD: / N4F pipe) แต่ไม่มีวัน
+   * ทางเชื่อม: รอคำตอบ/ว่าง = ไม่รู้ · หมายเหตุ "ไม่ต้อง(ยื่น)ขออนุญาต" หรือ "เชื่อมไม่ได้" = ไม่ต้องขอ · อื่น ๆ = ต้องขอ
+   *   หน่วยงานจากหมายเหตุ+ค่า: ทางหลวงชนบท/ทช. · ทางหลวง/ทล./แขวงการทาง · ชลประทาน/โครงการส่งน้ำ · อื่น = ท้องถิ่น
+   * เชื่อมท่อ: บ่อซึม / ไม่มีให้เชื่อม = ไม่ต้อง · เชื่อมท่อ… = ต้องทำ */
+  function n4Road(n4) {
+    const o = n4 && n4.road; if (!o || !o.v || /รอ\s*คำตอบ/.test(o.v)) return null;
+    const t = o.v + " " + (o.note || "");
+    if (/ไม่\s*ต้อง\s*(ยื่น)?\s*(ขอ)?\s*อนุญาต|เชื่อม\s*ไม่\s*ได้/.test(t)) return { s: "no", d: "", ag: "" };
+    const ag = /ทางหลวง\s*ชนบท|ทช\./.test(t) ? "ทางหลวงชนบท" : /ทางหลวง|ทล\.|แขวงการทาง/.test(t) ? "กรมทางหลวง" : /ชลประทาน|โครงการส่งน้ำ/.test(t) ? "กรมชลประทาน" : "ท้องถิ่น";
+    return { s: "need", d: "", ag: ag };
+  }
+  function n4Pipe(n4) {
+    const o = n4 && n4.pipe; if (!o || !o.v) return null;
+    if (/บ่อ\s*ซึม|ไม่มี\s*ให้\s*เชื่อม/.test(o.v)) return { s: "no", d: "" };
+    return /เชื่อม\s*ท่อ|ท่อ/.test(o.v) ? { s: "need", d: "" } : null;
   }
 
   /* ---- ดัชนีข้อมูล (สร้างครั้งเดียวต่อชุดข้อมูล D) ---- */
@@ -6367,12 +6388,18 @@ setTimeout(applyBoard,300);
       }
     }
     // ทางเชื่อม (RD:)
-    const rd = parseRd((ov.rd || {})[code]);
-    if (!rd) { skip.roadok = true; unknown.push({ key: "roadok", what: "ทางเชื่อม ยังไม่มีคนกรอก", who: "หัวหน้า/แอดมิน (ยังไม่มี role รัฐกิจ)" }); }
+    const n4 = D.n4 && D.n4[code];
+    let rd = parseRd((ov.rd || {})[code]), rdSrc = rd ? "app" : "";
+    if (!rd) { rd = n4Road(n4); if (rd) rdSrc = "n4"; }
+    if (!rd && n4 && n4.road && /รอ\s*คำตอบ/.test(n4.road.v)) { skip.roadok = true; unknown.push({ key: "roadok", what: "ทางเชื่อม: น.4 ยังรอคำตอบ", who: "รัฐกิจ / หัวหน้า-แอดมิน" }); }
+    else if (!rd) { skip.roadok = true; unknown.push({ key: "roadok", what: "ทางเชื่อม ยังไม่มีคนกรอก", who: "หัวหน้า/แอดมิน (ยังไม่มี role รัฐกิจ)" }); }
     else if (rd.s === "no") { skip.road = true; skip.roadok = true; }
+    else if (rd.s === "need") { if (ROAD_SLOW[rd.ag]) fs.f_road = true; }   // จาก น.4: ต้องขอ ยังไม่ยื่น (ไม่มีวัน)
     else { if (ROAD_SLOW[rd.ag]) fs.f_road = true; put(rd.s === "got" ? done : start, "roadok", rd.d); }
     // เชื่อมท่อ (N4F pipe) = ขั้น "แบบเชื่อมทาง / เชื่อมท่อ" + "หน่วยงานอนุมัติ" ของโมเดลชุดเดียวกับทางเชื่อม · เสร็จเมื่อได้ครบทุกเรื่อง
-    const f4 = parseN4f((ov.n4f || {})[code]) || { a5: null, pipe: null }, pp = f4.pipe;
+    const f4 = parseN4f((ov.n4f || {})[code]) || { a5: null, pipe: null };
+    let pp = f4.pipe, ppSrc = pp ? "app" : "";
+    if (!pp) { pp = n4Pipe(n4); if (pp) ppSrc = "n4"; }
     if (pp && pp.s !== "no" && rd) {
       const parts = [pp].concat(rd.s === "no" ? [] : [rd]);
       delete skip.road; delete skip.roadok; delete done.roadok; delete start.roadok;
@@ -6380,7 +6407,6 @@ setTimeout(applyBoard,300);
       else put(start, "roadok", parts.filter(p => p.s === "sub" || p.s === "got").map(p => p.d).sort()[0] || "");
     }
     // คำตอบ น.4
-    const n4 = D.n4 && D.n4[code];
     if (n4) { if (n4.pile === "เสาเข็มเจาะ") fs.f_bored = true; if (n4.demod === "ต้องมี") fs.f_demo = true; }
     else if (done.build == null) unknown.push({ key: "n4", what: D.n4err ? "โหลดบันทึกรัฐกิจไม่ได้" : (D.n4 ? "ไม่มีบันทึก น.4 ในถัง" : "กำลังโหลดบันทึกรัฐกิจ"), who: "รัฐกิจ" });
     // ตรวจ อ.5: ต้องตรวจ + ก่อสร้างยังไม่เสร็จ = เปิดขั้น อ.5 (เส้นตาย D-18/-15/-8 อยู่ในช่วงก่อสร้าง) · ร้านเสร็จแล้วไม่มีวันผ่าน = ❔ ถาม (ถังไม่มีวันตรวจจริง ห้ามดันเอง)
@@ -6397,7 +6423,7 @@ setTimeout(applyBoard,300);
     }
     const a5 = a5o.s === "no" ? "ไม่ใช่" : a5o.s ? "ใช่" : "";
     facts.push({ key: "a5", v: a5 });
-    facts.push({ key: "fx", v: { cx: cx, rd: rd, f4: f4, pc: pc, a5: a5o } });
+    facts.push({ key: "fx", v: { cx: cx, rd: rd, rdSrc: rdSrc, pp: pp, ppSrc: ppSrc, f4: f4, pc: pc, a5: a5o } });
     return { input: { now: 0, done: done, start: start, skip: skip, fs: fs }, unknown: unknown, facts: facts, regMiss: regMiss };
   }
 
@@ -6470,12 +6496,12 @@ setTimeout(applyBoard,300);
     const x = r.fx || {}, R = r.R || {}, dm = iso => iso ? +iso.slice(8, 10) + "/" + +iso.slice(5, 7) : "";
     const ut = (p, step) => !p ? { st: "u", t: "" } : p.s === "no" ? { st: "n", t: "" } : p.s === "got" ? { st: "ok", t: "ได้แล้ว " + dm(p.d) } :
       p.s === "sub" ? { st: "y", t: "ยื่นแล้ว " + dm(p.d), add: step } : { st: "y", t: "ยังไม่ยื่น", add: step };
-    const a5 = x.a5 || {}, rd = x.rd, f4 = x.f4 || {}, cx = x.cx;
+    const a5 = x.a5 || {}, rd = x.rd, cx = x.cx, SRC = { app: "กรอกในแอป", n4: "น.4" };
     const out = [
       Object.assign({ k: "a5", src: a5.src || "" }, a5.s === "no" ? { st: "n", t: "" } : a5.s === "got" ? { st: "ok", t: "ผ่านแล้ว " + dm(a5.d) } :
         a5.s === "need" ? { st: "y", t: "ต้องผ่านภายใน " + dm(r.a5by) } : { st: "u", t: r.a5by ? "ถ้าตรวจ ต้องผ่านภายใน " + dm(r.a5by) : "" }),
-      Object.assign({ k: "pipe", src: f4.pipe ? "กรอกในแอป" : "" }, ut(f4.pipe, "แบบ+อนุมัติ 14 วัน")),
-      Object.assign({ k: "road", src: rd ? "กรอกในแอป" : "" }, ut(rd, ROAD_SLOW[(rd || {}).ag] ? "+30 วัน (" + rd.ag + ")" : "แบบ+อนุมัติ 14 วัน")),
+      Object.assign({ k: "pipe", src: SRC[x.ppSrc] || "" }, ut(x.pp, "แบบ+อนุมัติ 14 วัน")),
+      Object.assign({ k: "road", src: SRC[x.rdSrc] || "" }, ut(rd, ROAD_SLOW[(rd || {}).ag] ? "+30 วัน (" + rd.ag + ")" : "แบบ+อนุมัติ 14 วัน")),
       Object.assign({ k: "water", src: cx ? "กรอกในแอป" : "" }, ut(cx && cx.w, "ขยายเขต 30 วัน")),
       Object.assign({ k: "elec", src: cx ? "กรอกในแอป" : "" }, ut(cx && cx.e, "ขยายเขต 30 วัน"))
     ];
@@ -6494,7 +6520,7 @@ setTimeout(applyBoard,300);
   function ownOverlay(ov) { ov = ov || {}; return Object.assign({}, ov, { pinned: Object.assign({}, ov.pinned || {}) }); }
   /** ปักในแอปแล้ว → แก้วันปักในสำเนาของตัวตรวจ (โหมดร่าง/วันผิดรูปแบบ = ไม่แก้) */
   function pinLocal(ov, code, v, draft) { if (draft || !ov || !/^\d{4}-\d{2}-\d{2}$/.test(String(v || ""))) return false; ov.pinned = ov.pinned || {}; ov.pinned[code] = v; return true; }
-  return { parseCmx, fmtCmx, parseRd, fmtRd, parseN4f, fmtN4f, parseGrLog, inputOf, evaluate, sug, cmxSet, result, factors, ownOverlay, pinLocal, AGENCIES };
+  return { parseCmx, fmtCmx, parseRd, fmtRd, parseN4f, fmtN4f, parseGrLog, n4Road, n4Pipe, inputOf, evaluate, sug, cmxSet, result, factors, ownOverlay, pinLocal, AGENCIES };
 });
 
 </script>
@@ -14339,15 +14365,16 @@ function planCalc_(SITES, RECS) {
     var can = T.can(); if (!can.cmx && !can.rd) return "";
     var ov = (gas() || {}).ov || {}, f4 = G.parseN4f((ov.n4f || {})[code]) || { a5: null, pipe: null }, rd = G.parseRd((ov.rd || {})[code]) || { s: "", d: "", ag: "" },
       cx = G.parseCmx((ov.cmx || {})[code]) || { w: { s: "", d: "" }, e: { s: "", d: "" } }, a5 = f4.a5 || { s: "", d: "" }, pp = f4.pipe || { s: "", d: "" };
-    var fx = r.fx || {}, src = (fx.a5 && fx.a5.src) || "";
+    var fx = r.fx || {}, src = (fx.a5 && fx.a5.src) || "", n4r = (((gas() || {}).n4) || {})[code] || {};
+    var from4 = function (k, mine) { var o = n4r[k]; return !mine && o && o.v ? "ตอนนี้ใช้ค่าจาก น.4: " + o.v + (o.note && o.note !== "-" ? " (" + o.note.replace(/\s+/g, " ").slice(0, 60) + ")" : "") + " · " : ""; };
     var row = function (k, mid, note) { return "<tr><td class=\"n4t\"><b><i class=\"n4i\">" + FX_TOP[k][0] + "</i> " + esc(FX_TOP[k][1]) + "</b>" + (note ? '<div class="mut">' + esc(note) + "</div>" : "") + "</td><td><div class=\"fx-in\">" + mid + "</div></td></tr>"; };
     var no4 = !can.n4f, n4note = no4 ? (can.cmx ? "รอ Deploy Apps Script เวอร์ชันใหม่ ถึงจะบันทึกเรื่องนี้ได้" : "ไม่มีสิทธิ์แก้") : "";
     return '<details id="fx-ed"' + (ST.fxOpen ? " open" : "") + "><summary>✏️ แก้ปัจจัยของไซต์นี้ (คำนวณวันใหม่ทันที ทั้งแท็บนี้และแท็บ Grand Opening)</summary>" +
       '<table class="n4tb"><thead><tr><th>เรื่อง</th><th>ไซต์นี้</th></tr></thead><tbody>' +
       row("a5", fxSel("fx-a5", FX_ST.a5, a5.s, no4) + " " + fxDate("fx-a5d", a5.d, no4), (a5.s ? "" : src ? "ตอนนี้ใช้ค่าจาก" + src + " · " : "") + (n4note || "ผ่านแล้วใส่วันผ่านตรวจ 100%")) +
-      row("pipe", fxSel("fx-pp", FX_ST.pipe, pp.s, no4) + " " + fxDate("fx-ppd", pp.d, no4), n4note || "ยื่นแล้ว/ได้แล้ว ต้องใส่วัน") +
+      row("pipe", fxSel("fx-pp", FX_ST.pipe, pp.s, no4) + " " + fxDate("fx-ppd", pp.d, no4), from4("pipe", f4.pipe) + (n4note || "ยื่นแล้ว/ได้แล้ว ต้องใส่วัน")) +
       row("road", fxSel("fx-rd", FX_ST.gst, rd.s, !can.rd) + " " + fxDate("fx-rdd", rd.d, !can.rd) + " " + fxSel("fx-rda", [["", "— หน่วยงาน —"]].concat(G.AGENCIES.map(function (a) { return [a, a]; })), rd.ag, !can.rd),
-        can.rd ? "กรมทางหลวง / ทางหลวงชนบท / กรมชลประทาน = +30 วัน" : "แก้ได้เฉพาะหัวหน้า/แอดมิน") +
+        from4("road", rd.s) + (can.rd ? "กรมทางหลวง / ทางหลวงชนบท / กรมชลประทาน = +30 วัน" : "แก้ได้เฉพาะหัวหน้า/แอดมิน")) +
       row("water", fxSel("fx-ws", FX_ST.gst, cx.w.s, !can.cmx) + " " + fxDate("fx-wd", cx.w.d, !can.cmx), can.cmx ? "" : "ไม่มีสิทธิ์แก้") +
       row("elec", fxSel("fx-es", FX_ST.gst, cx.e.s, !can.cmx) + " " + fxDate("fx-eld", cx.e.d, !can.cmx), can.cmx ? "น้ำกับไฟบันทึกคู่กัน — ต้องเลือกทั้ง 2 เรื่อง" : "ไม่มีสิทธิ์แก้") +
       "</tbody></table><div style=\"display:flex;gap:10px;align-items:center;margin-top:6px\"><button type=\"button\" id=\"fx-save\">บันทึก</button><span class=\"n4s\" id=\"fx-msg\">Pre-con คิดเองจากวันทำจริงในตารางด้านล่าง</span></div></details>";
