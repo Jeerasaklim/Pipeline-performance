@@ -526,7 +526,7 @@ function planCalc_(SITES, RECS) {
  *   คลิกไซต์: ตารางรายวันแบบ Plan Maker — คลิกช่องวันเพื่อติ๊กวันทำจริง (บันทึกเองหลังหยุด 1 วินาที) · หมายเหตุรายงาน
  *   ข้อมูล: แผนคำนวณจากวันปัก (CPlan · ไม่เก็บ) · วันทำจริง/หมายเหตุ = GAS getPlan / planSet (PLAN_store.gs · แท็บ PLAN_Data)
  *   ย้ายจาก Plan Maker (admin): planPmRead → จับชื่อ → คนตรวจ/เลือกรหัสทีละแถว → planImport (เพิ่มอย่างเดียว ไม่ทับ)
- *   ลิงก์ ผรม. = ลิงก์ + รหัส OTP ทางอีเมล (22 ธ.ค. 69 · PRM_link.gs · ไม่ใช่ลิงก์ไม่มี login = HS6) · อ่านวันทำจริงไม่ได้ = ป้ายแดง + แสดงแผนอย่างเดียว (ไม่ระบายแดงว่า "ช้า")
+ *   ลิงก์ ผรม. = ลิงก์ไม่มีรหัส แบบต้นฉบับ (22 ธ.ค. 69 จี "เหมือนต้นฉบับ ไม่มีรหัส" · ยกเว้น HS6 โดย AI Champion · PRM_link.gs) · อ่านวันทำจริงไม่ได้ = ป้ายแดง + แสดงแผนอย่างเดียว (ไม่ระบายแดงว่า "ช้า")
  * ========================================================================== */
 (function () {
   "use strict";
@@ -1395,7 +1395,7 @@ function planCalc_(SITES, RECS) {
     return { url: "", users: ST.cms.map(function (c) { return { id: c.id, name: c.name, email: c.email || "", admin: c.role === "admin", role: c.role === "admin" ? "cm" : c.role, on: !!c.active, at: "", by: "" }; }),
       sites: sites().map(function (s) { return { id: s.code, n: s.name || s.code, pv: s.prov || "", c: s.prm || "", h: C.addIso(s.pin, -6), go: s.pin, cm: cmOfSite(s.code), fm: "" }; }) };
   }
-  /* ---- 22 ธ.ค. 69 ลิงก์ ผรม. + รหัส OTP ทางอีเมล (จี "ทำแบบ OTP อีเมล" · server = PRM_link.gs · ออกแบบ DESIGN_ลิงก์ผรม_OTP_2026-12-22.md)
+  /* ---- 22 ธ.ค. 69 ลิงก์ ผรม. (เย็น 22 ธ.ค. เปลี่ยนจาก OTP อีเมล → ลิงก์ไม่มีรหัสแบบต้นฉบับ · server = PRM_link.gs · ออกแบบ DESIGN_ลิงก์ผรม_OTP_2026-12-22.md)
    * กล่อง "ลิงก์ผู้รับเหมา" ของต้นฉบับ + คอลัมน์อีเมลรับรหัส / ออกลิงก์ใหม่ (build เติมจุดเรียก prmCell/prmTop ใน cm.html) · สวิตช์รวมเปิด/ปิด ---- */
   var PRM = { on: false };
   function prmOut(j) { PRM.on = !!j.on; return (j.rows || []).map(function (r) { return { name: r.name, show: r.name, sites: r.sites, link: r.link || "", dom: "", emails: r.emails || "" }; }); }
@@ -1412,16 +1412,15 @@ function planCalc_(SITES, RECS) {
     });
     return el("div", { className: "msg " + (PRM.on ? "ok" : "warn"), style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px" },
       el("b", null, PRM.on ? "เปิดให้ ผรม. เข้าดูอยู่" : "ยังปิดอยู่ — ผรม. เปิดลิงก์แล้วจะเข้าไม่ได้"),
-      el("span", null, "เข้าครั้งแรก ผรม. ต้องใส่รหัสที่ส่งไปอีเมลที่ลงไว้ (จำเครื่อง 30 วัน) · ดูได้อย่างเดียว เฉพาะไซต์ของตัวเอง"), b, m);
+      el("span", null, "คัดลอกลิงก์ส่งให้ ผรม. ได้เลย — เปิดแล้วเห็นแผนไซต์ของตัวเอง ไม่ต้องใส่รหัส · ดูได้อย่างเดียว เฉพาะไซต์ของตัวเอง"), b, m);
   }
-  function prmCell(r, el, put) {
-    var inp = el("input", { className: "in", value: r.emails, placeholder: "อีเมล ผรม. (หลายคนคั่นด้วย ,)", "aria-label": "อีเมลรับรหัส " + r.name, style: "min-width:240px" });
-    var sv = el("button", { type: "button", className: "btn", textContent: "บันทึกอีเมล" }), rn = el("button", { type: "button", className: "btn", textContent: "ออกลิงก์ใหม่", disabled: !r.link, title: "ลิงก์เดิม + เครื่องที่ ผรม. จำไว้ จะใช้ไม่ได้ทันที" });
-    var m = el("div", { className: "mut", textContent: r.link ? "" : "ใส่อีเมลแล้วกดบันทึก ถึงจะมีลิงก์" }), say = function (t) { m.textContent = t; };
-    sv.addEventListener("click", function () { prmSend({ action: "prmSet", prm: r.name, emails: inp.value }, put, say, sv); });
-    rn.addEventListener("click", function () { if (confirm("ออกลิงก์ใหม่ให้ " + r.name + "?\nลิงก์เดิมใช้ไม่ได้ทันที — ต้องส่งลิงก์ใหม่ให้ ผรม.")) prmSend({ action: "prmSet", prm: r.name, renew: true }, put, say, rn); });
-    return el("td", null, inp, " ", sv, " ", rn, m);
+  function prmCell(r, el, put) {   /* 22 ธ.ค. 69 จี "เหมือนต้นฉบับ ไม่มีรหัส": ทุกเจ้ามีลิงก์เลย · เหลือแค่ปุ่มออกลิงก์ใหม่ (ลิงก์หลุด/เปลี่ยนเจ้า) */
+    var rn = el("button", { type: "button", className: "btn", textContent: "ออกลิงก์ใหม่", title: "ลิงก์เดิมจะใช้ไม่ได้ทันที" });
+    var m = el("div", { className: "mut" }), say = function (t) { m.textContent = t; };
+    rn.addEventListener("click", function () { if (confirm("ออกลิงก์ใหม่ให้ " + r.name + "?\nลิงก์เดิมใช้ไม่ได้ทันที — ต้องส่งลิงก์ใหม่ให้ ผรม.")) prmSend({ action: "prmSet", prm: r.name, renew: true, active: true }, put, say, rn); });
+    return el("td", null, rn, m);
   }
+
   function pmPost(body) { return live() ? post(body) : pmErr("INVALID: โหมดนี้ไม่ได้ต่อเซิร์ฟเวอร์ — บันทึกไม่ได้"); }
   var PM_FN = {
     cmOpen: function (view) {
@@ -2008,16 +2007,16 @@ function planCalc_(SITES, RECS) {
 </script>
 <script>/*PRM-PAGE*/
 /* ============================================================================
- * prm-page.js — หน้า ผรม. (prm.html) · 22 ธ.ค. 69 (จี "ผรม.ควรเข้ามาดูแผนได้ Online ตลอดเวลา" → "ทำแบบ OTP อีเมล")
- *   ลิงก์ prm.html#k=<id>.<sig> (CM/Admin คัดลอกจากปุ่ม "ลิงก์ ผรม.") → ใส่อีเมล → รหัส 6 หลักทางอีเมล → จำเครื่อง 30 วัน
- *   → หน้าไซต์ต้นฉบับของ Plan Maker แบบดูอย่างเดียว เฉพาะไซต์ของ ผรม. เจ้านั้น (CPlanTab.ext · cplan-tab.js)
- *   server = PRM_link.gs (prmHello / prmOtp / prmVerify / prmData) · ⛔ ไม่มีข้อมูลจริงฝังในหน้านี้ (ได้หลังยืนยันเท่านั้น)
+ * prm-page.js — หน้า ผรม. (prm.html) · 22 ธ.ค. 69
+ *   แบบต้นฉบับ Plan Maker (จี "เหมือนต้นฉบับ ไม่มีรหัส" · ยกเว้น HS6 โดย AI Champion — PRD §9 ค.)
+ *   ลิงก์ prm.html#k=<id>.<sig> (Admin คัดลอกจากกล่อง "ลิงก์ผู้รับเหมา") → เปิดแล้วเห็นแผนไซต์ของ ผรม. เจ้านั้นทันที (ดูอย่างเดียว)
+ *   → หน้าไซต์ต้นฉบับของ Plan Maker (CPlanTab.ext · cplan-tab.js) · server = PRM_link.gs (prmHello / prmData)
+ *   ⛔ ไม่มีข้อมูลจริงฝังในหน้านี้ (ได้จาก server หลังตรวจลิงก์เท่านั้น) · ฉบับ OTP เดิม = prm-page.js.bak-20261222-nootp
  * ========================================================================== */
 (function () {
   "use strict";
   var GAS = window.DPT_GAS_URL, gate = document.getElementById("prm-gate"), who = document.getElementById("prm-who");
   var K = (/[#&]k=([0-9a-f]{12}\.[A-Za-z0-9_-]{24})(?:&|$)/.exec(location.hash || "") || [])[1] || "";
-  var TK = "cjx.prm." + K.split(".")[0];
   var NAME = "";
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -2029,52 +2028,19 @@ function planCalc_(SITES, RECS) {
         if (!j.ok) { var e2 = new Error(j.error || "ไม่สำเร็จ"); e2.srv = true; e2.status = j.status; throw e2; }
         return j; });
   }
-  function tokGet() { try { var o = JSON.parse(localStorage.getItem(TK) || "null"); return o && o.token && o.exp > Date.now() ? o : null; } catch (e) { return null; } }
-  function tokSet(o) { try { if (o) localStorage.setItem(TK, JSON.stringify(o)); else localStorage.removeItem(TK); } catch (e) {} }
   function show(html) { gate.innerHTML = html; gate.style.display = html ? "" : "none"; }
   function card(inner) { return '<div class="prm-card">' + inner + "</div>"; }
   function bad(t) { show(card('<div class="prm-msg err">' + esc(t) + "</div>")); }
 
-  function ask(msg) {
-    var mail = ""; try { mail = localStorage.getItem("cjx.prm.mail") || ""; } catch (e) {}
-    show(card('<h2>แผนงานก่อสร้าง · ' + esc(NAME) + '</h2>' +
-      '<p>ยืนยันตัวตนครั้งแรกด้วยอีเมลที่ลงทะเบียนไว้กับ CJX — ระบบจะส่งรหัส 6 หลักไปที่อีเมลนั้น (เครื่องนี้จะจำไว้ 30 วัน)</p>' +
-      '<form id="prm-f1" class="prm-row"><input id="prm-mail" type="email" required autocomplete="email" placeholder="อีเมลของคุณ" value="' + esc(mail) + '">' +
-      '<button type="submit" class="prm-btn main">ขอรหัส</button></form>' +
-      '<div id="prm-step2" style="display:none"><form id="prm-f2" class="prm-row"><input id="prm-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="รหัส 6 หลัก">' +
-      '<button type="submit" class="prm-btn main">ยืนยัน</button></form></div>' +
-      '<div id="prm-say" class="prm-msg' + (msg ? " err" : "") + '">' + esc(msg || "") + "</div>"));
-    var f1 = document.getElementById("prm-f1"), f2 = document.getElementById("prm-f2"), say = document.getElementById("prm-say");
-    var tell = function (t, err) { say.textContent = t; say.className = "prm-msg" + (err ? " err" : " ok"); };
-    f1.onsubmit = function (e) {
-      e.preventDefault(); var em = document.getElementById("prm-mail").value.trim().toLowerCase(), b = f1.querySelector("button"); if (!em) return;
-      try { localStorage.setItem("cjx.prm.mail", em); } catch (x) {}
-      b.disabled = true; tell("กำลังส่งรหัส…");
-      call({ action: "prmOtp", k: K, email: em }).then(function () {
-        tell("ถ้าอีเมลนี้ลงทะเบียนไว้กับลิงก์นี้ รหัสจะส่งไปภายใน 1–2 นาที (ดูในกล่องจดหมายขยะด้วย) · ไม่ได้รับ = ให้ CM เช็กอีเมลที่ลงไว้");
-        document.getElementById("prm-step2").style.display = ""; document.getElementById("prm-otp").focus();
-        setTimeout(function () { b.disabled = false; b.textContent = "ขอรหัสใหม่"; }, 60000);
-      }, function (er) { tell(er.message, true); b.disabled = false; });
-    };
-    f2.onsubmit = function (e) {
-      e.preventDefault(); var em = document.getElementById("prm-mail").value.trim().toLowerCase(), otp = document.getElementById("prm-otp").value.replace(/\D/g, ""), b = f2.querySelector("button");
-      if (otp.length !== 6) return tell("ใส่รหัส 6 หลักจากอีเมล", true);
-      b.disabled = true; tell("กำลังตรวจรหัส…");
-      call({ action: "prmVerify", k: K, email: em, otp: otp }).then(function (j) { tokSet({ token: j.token, exp: j.exp }); open(); }, function (er) { tell(er.message, true); b.disabled = false; });
-    };
-  }
-
   function open() {
-    var t = tokGet(); if (!t) return ask("");
     show(card('<div class="prm-msg">กำลังโหลดแผน…</div>'));
-    call({ action: "prmData", token: t.token }).then(function (d) {
+    call({ action: "prmData", k: K }).then(function (d) {
       show("");
-      who.innerHTML = "ผู้รับเหมา <b>" + esc(d.name) + "</b> · " + esc(d.email) + ' · <button type="button" class="prm-btn" id="prm-out">ออกจากระบบเครื่องนี้</button>';
-      document.getElementById("prm-out").onclick = function () { tokSet(null); location.reload(); };
+      who.innerHTML = "ผู้รับเหมา <b>" + esc(d.name) + "</b>";
       if (!d.sites || !d.sites.length) { bad("ตอนนี้ยังไม่มีไซต์ของ " + d.name + " ที่มีวันปักเปิด"); return; }
       if (!window.CPlanTab || !window.CPlanTab.ext) { bad("หน้านี้โหลดไม่ครบ — ลองโหลดใหม่ (Ctrl+F5)"); return; }
       window.CPlanTab.ext(d);
-    }, function (er) { if (er.srv) { tokSet(null); ask(er.message); } else bad(er.message); });
+    }, function (er) { bad(er.message); });
   }
 
   if (!K) { bad("ลิงก์ไม่ครบ — เปิดจากลิงก์ที่ CM ส่งให้ทั้งบรรทัด"); return; }
