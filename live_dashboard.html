@@ -1275,7 +1275,7 @@
       <div class="section-label">SLA เซ็นสัญญา</div>
       <div class="card">
         <div class="ssbar">
-          <span class="ssnote">วันอนุมัติรถตู้ ปี 2026 ขึ้นไป &middot; <b id="ss-total">0</b> ไซท์
+          <span class="ssnote">วันอนุมัติรถตู้ <select id="ss-year" aria-label="เลือกปีที่อนุมัติรถตู้" onchange="ssYear(this.value)" style="font:inherit;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--border2);border-radius:7px;padding:3px 6px;cursor:pointer"></select> &middot; <b id="ss-total">0</b> ไซท์
             &middot; เกิน SLA <b id="ss-over" class="ssred">0</b></span>
           <span class="ssgrow">
             <button type="button" class="dflink" onclick="ssAll(true)">ขยายทั้งหมด</button>
@@ -1283,6 +1283,7 @@
             <button type="button" class="ssdl" onclick="ssDownload()">&#8595; Download CSV</button>
           </span>
         </div>
+        <div id="ss-carry" class="ssnote" style="margin:0 0 8px"></div>
         <div class="sschart">
           <div class="sslegend" id="ss-legend"></div>
           <div class="sschart-svg" id="ss-chart"></div>
@@ -1291,7 +1292,7 @@
         <div class="table-wrap sswrap"><table class="data-table sstable" id="ss-table"></table></div>
       </div>
       <!-- Aging range matrix — same rows as SLA เซ็นสัญญา, excluding ยกเลิก and Hold -->
-      <div class="section-label">AGING RANGE &mdash; SLA เซ็นสัญญา</div>
+      <div class="section-label">AGING RANGE &mdash; SLA เซ็นสัญญา · <span class="ss-yl"></span></div>
       <div class="card">
         <div class="ssbar">
           <span class="ssnote">เดือน &gt; Complete / In progress &middot; <b id="sr-total">0</b> ไซท์
@@ -1305,7 +1306,7 @@
         <div class="srnote" id="sr-note"></div>
       </div>
       <!-- Weekly signed vs sign-backlog (Site Negotiation tab) -->
-      <div class="section-label">เซ็นสัญญารายสัปดาห์ เทียบ Backlog รอเซ็น (ตั้งแต่ 1 ม.ค. 26)</div>
+      <div class="section-label">เซ็นสัญญารายสัปดาห์ เทียบ Backlog รอเซ็น · <span class="ss-yl"></span></div>
       <div class="card">
         <div class="ssbar">
           <span class="ssnote">รายสัปดาห์ (7 วัน) &middot; แท่ง = เซ็นสัญญาในสัปดาห์นั้น &middot;
@@ -1501,7 +1502,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=161250" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=161533" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -2377,6 +2378,35 @@ tr.go-nd-hide{display:none!important}
   // Rows come from refresh_data.build_sign_sla_rows(): SLA sheet + site nego AL/K,
   // วันอนุมัติรถตู้ 2026 onwards. Grouped เดือน > status > type > site.
   /*SIGNSLA*/var SIGN_SLA_ROWS = [];
+
+  var SS_ALL = [], SW_ALL = [], SS_Y = null;      // SS_Y: null = ปีปัจจุบัน · "" = ทุกปี
+  function ssYr(r){ return '20' + String(r.month || '').slice(-2); }
+  function swYr(w){ var a = String(w.ws).split('-'); return String(new Date(+a[0], +a[1] - 1, +a[2] + 6).getFullYear()); }
+  function ssCur(){ return SS_Y === null ? String(new Date().getFullYear()) : SS_Y; }
+  function ssYears(){
+    var o = {}; o[new Date().getFullYear()] = 1; if(ssCur()) o[ssCur()] = 1;
+    SS_ALL.forEach(function(r){ o[ssYr(r)] = 1; });
+    return Object.keys(o).sort().reverse();
+  }
+  function ssLoad(rows, weeks){ SS_ALL = rows; SW_ALL = weeks; ssApply(); }
+  function ssYear(y){ SS_Y = y; ssApply(); }
+  function ssApply(){
+    var y = ssCur();
+    SIGN_SLA_ROWS = SS_ALL.filter(function(r){ return !y || ssYr(r) === y; });
+    SIGN_WEEKLY = SW_ALL.filter(function(w){ return !y || swYr(w) === y; });
+    renderSignSla();
+  }
+  function ssYearUi(){
+    var y = ssCur(), sel = document.getElementById('ss-year');
+    if(sel) sel.innerHTML = ssYears().map(function(v){
+      return '<option value="' + v + '"' + (v === y ? ' selected' : '') + '>ปี ' + v + '</option>'; }).join('')
+      + '<option value=""' + (y ? '' : ' selected') + '>ทุกปี</option>';
+    [].forEach.call(document.querySelectorAll('.ss-yl'), function(e){ e.textContent = y ? 'ปี ' + y : 'ทุกปี'; });
+    var c = document.getElementById('ss-carry'); if(!c) return;
+    var w = y ? SS_ALL.filter(function(r){ return ssYr(r) < y && r.status === 'รอเซ็นสัญญา'; }) : [];
+    c.innerHTML = w.length ? '⚠️ ยังมีไซท์รอเซ็นจากปีก่อน <b class="ssred">' + w.length + '</b> ไซท์ (เกิน SLA ' + ssOverCount(w)
+      + ') <button type="button" class="dflink" onclick="ssYear(\'\')">ดูทุกปี</button>' : '';
+  }
   var SS_COLS = [
     ["status","STATUS"], ["type","TYPE"], ["code","SITE CODE"], ["name","NAME"], ["prov","จังหวัด"], ["prm","ผรม."],
     ["open_date","วันเปิดร้าน"],
@@ -2446,6 +2476,7 @@ tr.go-nd-hide{display:none!important}
     var n = 0; rows.forEach(function(r){ if(parseFloat(r.over) > 0) n++; }); return n;
   }
   function renderSignSla(){
+    ssYearUi();
     var tbl = document.getElementById('ss-table'); if(!tbl) return;
     var g = ssGroups();
     var head = '<thead><tr>' + SS_COLS.map(function(c){
@@ -2496,7 +2527,7 @@ tr.go-nd-hide{display:none!important}
         '<span class="item"><span class="sw" style="background:var(--gmid);border:1.5px solid var(--green)"></span>เซ็นสัญญาในสัปดาห์</span>'
       + '<span class="item"><span class="sw" style="width:16px;height:0;border-top:2.5px solid var(--blue);border-radius:0"></span>Backlog รอเซ็น (ณ สิ้นสัปดาห์)</span>';
     var lat = document.getElementById('sw-latest');
-    if(lat) lat.textContent = D.length ? D[D.length - 1].backlog : 0;
+    if(lat) lat.textContent = SW_ALL.length ? SW_ALL[SW_ALL.length - 1].backlog : 0;
     if(!D.length){ host.innerHTML = ''; return; }
     var maxV = 0; D.forEach(function(w){ maxV = Math.max(maxV, w.signed, w.backlog); });
     var yMax = ssNiceMax(maxV), n = D.length;
@@ -2612,7 +2643,7 @@ tr.go-nd-hide{display:none!important}
     months.forEach(function(m){ maxTot = Math.max(maxTot, byM[m].tot); });
     var yMax = ssNiceMax(maxTot);
 
-    var W = 900, H = 420, PL = 40, PR = 10, PT = 14, PB = 62;
+    var W = Math.max(900, months.length > 12 ? 50 + months.length * 84 : 0), H = 420, PL = 40, PR = 10, PT = 14, PB = 62;
     var plotH = H - PT - PB, band = (W - PL - PR) / months.length;
     var bw = Math.min(58, band * 0.6);
     var y = function(v){ return PT + plotH - (v / yMax) * plotH; };
@@ -2829,7 +2860,7 @@ tr.go-nd-hide{display:none!important}
     var t = document.getElementById('sr-total'); if(t) t.textContent = all.length;
     var n = document.getElementById('sr-note');
     if(n) n.innerHTML = '1 สัปดาห์ = <b>5 วันทำการ</b> &mdash; ช่วง aging คิดเป็นวันทำการ '
-        + '(ไม่นับเสาร์-อาทิตย์ และวันหยุดบริษัท) โดยนับจากวันอนุมัติรถตู้ ถึงวันเซ็นสัญญา '
+        + '(ไม่นับเสาร์-อาทิตย์ และหยุดยาวปีใหม่/สงกรานต์) โดยนับจากวันอนุมัติรถตู้ ถึงวันเซ็นสัญญา '
         + 'สำหรับ Complete และถึงวันนี้สำหรับ In progress<br>'
         + 'แถวเดือนแสดง <b>Complete</b> เป็นตัวเลขหลัก และ <span class="sr-wip">(In progress)</span> '
         + 'ในวงเล็บสีเทา &mdash; ไม่รวมกัน<br>'
@@ -2869,7 +2900,7 @@ tr.go-nd-hide{display:none!important}
     });
     var blob = new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv;charset=utf-8;'});
     var dn = new Date(), pad = function(n){ return (n < 10 ? '0' : '') + n; };
-    var fname = 'SLA_เซ็นสัญญา_' + dn.getFullYear() + '-' + pad(dn.getMonth()+1) + '-' + pad(dn.getDate()) + '.csv';
+    var fname = 'SLA_เซ็นสัญญา_' + (ssCur() ? 'ปี' + ssCur() : 'ทุกปี') + '_' + dn.getFullYear() + '-' + pad(dn.getMonth()+1) + '-' + pad(dn.getDate()) + '.csv';
     if(navigator.msSaveBlob){ navigator.msSaveBlob(blob, fname); return; }
     var url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = fname; a.rel = 'noopener'; a.style.display = 'none';
@@ -7994,10 +8025,8 @@ window.PAK_MODEL={
   core.then(function (res) {
     var tabs = res.tabs, CE = window.CalcEngine;
     var L = CE.buildLookups(tabs), rows = CE.buildSignSlaRows(tabs, L);
-    SIGN_SLA_ROWS = rows;               // global var ของ HTML รายวัน (script ระดับบนสุด)
-    // 18 ธ.ค. 69: กราฟเซ็นรายสัปดาห์ vs Backlog คำนวณสด (เดิมค่าฝังค้างที่ 24 ก.ย.) · renderSignSla เรียก renderSignWeekly ต่อเอง
-    if (typeof SIGN_WEEKLY !== "undefined" && CE.buildSignWeekly) SIGN_WEEKLY = CE.buildSignWeekly(tabs, L);
-    renderSignSla();
+    // กราฟเซ็นรายสัปดาห์คำนวณสด (18 ธ.ค.) · 23 ธ.ค.: ssLoad เก็บครบทุกปีแล้วแสดงตามปีที่เลือก (inject_nego_year)
+    ssLoad(rows, CE.buildSignWeekly ? CE.buildSignWeekly(tabs, L) : []);
     bar.remove();
   }).catch(function (e) {
     console.error("[nego] live load failed:", e);
