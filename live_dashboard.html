@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=155859" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=161250" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -3533,17 +3533,14 @@ setTimeout(applyBoard,300);
   // data-flag `site.no_o1_required`. Same behaviour, editable, not buried in logic.
   const NO_O1_REQUIRED = new Set(["NSP68-1701"]);
 
-  // CJ Mart office holidays 2026 (refresh_data.py:218-231). 13 announced days;
-  // 05-Dec is a Saturday (harmless in the set). Kept as config, not buried.
+  // วันหยุดที่ใช้นับ "วันทำการ" = หยุดยาวตามเทศกาลเท่านั้น (ปีใหม่ · สงกรานต์)
+  // 23 ธ.ค. 2026 คุณจีสั่ง: "หน้าสาขาไม่หยุดเหมือน Head Office · ไม่ควรมีวันหยุดเลยยกเว้นหยุดยาวตามเทศกาล เช่นปีใหม่ สงกรานต์"
+  // เดิมใช้วันหยุด HQ ทั้งชุด (13 วัน/ปี · CJX-AN-69010) → ตัดวันหยุดราชการ/ชดเชยที่ไม่ใช่เทศกาลยาวออก
+  // ปีใหม่ = 30-31 ธ.ค. + 1 ม.ค. (+2 ม.ค. 2026 ที่ HQ ประกาศเป็นวันต่อปีใหม่) · สงกรานต์ = 13-15 เม.ย.
+  // ทุกธันวาคมเพิ่มของปีถัดไปที่นี่ (เทสต์ year-2027 กันลืม)
   const HOLIDAYS = new Set([
-    "2026-01-01", "2026-01-02", "2026-04-13", "2026-04-14", "2026-04-15",
-    "2026-05-01", "2026-06-03", "2026-07-28", "2026-08-12", "2026-10-13",
-    "2026-12-05", "2026-12-07", "2026-12-30", "2026-12-31",
-    // 2027 (2570) HQ: CJX-AN-69010, Internal Communication mail 24 Sep 2026. 13 days incl. substitutes
-    // (4 Jan Makha Bucha, 3 May Labour, 6 Dec Father's Day, 30 Dec Chulalongkorn). Next year: add here every December.
-    "2027-01-01", "2027-01-04", "2027-04-13", "2027-04-14", "2027-04-15",
-    "2027-05-03", "2027-06-03", "2027-07-28", "2027-08-12", "2027-10-13",
-    "2027-12-06", "2027-12-30", "2027-12-31",
+    "2026-01-01", "2026-01-02", "2026-04-13", "2026-04-14", "2026-04-15", "2026-12-30", "2026-12-31",
+    "2027-01-01", "2027-04-13", "2027-04-14", "2027-04-15", "2027-12-30", "2027-12-31",
   ]);
 
   // STEP_KEYS (refresh_data.py:240-256) — order preserved for trace-back.
