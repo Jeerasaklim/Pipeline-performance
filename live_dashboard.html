@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=193822" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=132105" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -6851,6 +6851,79 @@ setTimeout(applyBoard,300);
     return out;
   }
   return { TASKS, MARKS, GO_K, planOf, marksOf, serialIso, isoSerial, addIso, diffIso, isIso, days, taskStatus, summary, index, toggleDay, applyDay, checkWrite, parsePM, pmMatch, importRows, norm, xlsxStrings, xlsxRows, cmSites, unzip, pmSiteMatch, km, ovLabels, payCps, ovActual, PRE, INSP, preOf, canEdit, pmCmRows, pmLinkOnly };
+});
+
+</script>
+<script>/*inlined:pak-site-calc.js*/
+/* ============================================================================
+ * pak-site-calc.js — คำนวณของมุมมอง "ปักรายสาขา" ในแท็บ Grand Opening (บริสุทธิ์ ไม่มี DOM/network)
+ * ไฟล์นี้เก็บอะไร: เอาผลตัวตรวจวันปักของสาขา (GoCheck.result().input) มา "ลองเงื่อนไข" แล้วคำนวณใหม่ · แผนมาตรฐาน · แบ่งวันให้สำนัก
+ * อ่านเมื่อ: จะแก้วิธีคิดตัวเลขในหน้าปักรายสาขา · หน้าจอ = pak-site-tab.js · สูตรเส้นวิกฤต = pak-calc.js (ที่เดียว) · ตัวเลข = OS pak-model.js
+ * กติกา: ไม่ได้ลองอะไร → ผลต้องเท่า GoCheck.result(code) เสมอ (เทสต์ test/pak-site.test.cjs)
+ * trial = { a5:null|"80"|"90"|"100"|"none", ct:"A"|"B", ownFill, days, target, f:{เงื่อนไข:bool}, touch:{ขั้น: "YYYY-MM-DD"|""} } — เก็บเฉพาะที่ลอง
+ * ==========================================================================*/
+(function (root, factory) {
+  const node = typeof module !== "undefined" && module.exports;
+  const api = factory(node ? require("./pak-calc.js") : root.PakCalc);
+  if (node) module.exports = api; else { root.PakSite = api; if (typeof globalThis !== "undefined") globalThis.PakSite = api; }
+})(typeof self !== "undefined" ? self : this, function (PakCalc) {
+  "use strict";
+  const A5 = { a5a: "80", a5b: "90", a5c: "100" }, AUTO = { f_rain: "rainAuto", f_ny: "nyAuto" };
+  const fresh = target => ({ a5: null, ct: "A", ownFill: false, days: null, target: target, f: {}, touch: {} });
+  const edited = (t, target) => JSON.stringify(t) !== JSON.stringify(fresh(target));
+
+  /** P = PakCalc.create(โมเดล) · input = GoCheck.result().input · extra = เงื่อนไขที่ทับ trial (ใช้หาว่าข้อเดียวเลื่อนกี่วัน) */
+  function solve(P, input, t, today, extra) {
+    const done = Object.assign({}, input.done), start = Object.assign({}, input.start), skip = Object.assign({}, input.skip), fs = Object.assign({}, input.fs);
+    const f = Object.assign({}, t.f, extra || {});
+    Object.keys(AUTO).forEach(k => { delete fs[k]; });
+    if (t.a5) {
+      Object.keys(fs).forEach(k => { if (/^a5_/.test(k)) delete fs[k]; }); fs["a5_" + t.a5] = true;
+      Object.keys(A5).forEach(k => { if (A5[k] === t.a5) delete skip[k]; else skip[k] = true; });
+    }
+    Object.keys(f).forEach(k => {
+      if (AUTO[k]) { if (f[k]) fs[k] = true; return; }
+      if (f[k]) fs[k] = true; else delete fs[k];
+      if (k === "f_util") { if (f[k]) delete skip.util; else skip.util = true; }
+      if (k === "f_road" && f[k]) { delete skip.road; delete skip.roadok; }   // ต้องขอหน่วยงานใหญ่ = ต้องทำขั้นทางเชื่อม
+    });
+    if (t.ct === "B") { fs.ctype_b = true; fs.own_fill = !!t.ownFill; fs.ownerDays = t.days; }
+    Object.keys(t.touch).forEach(k => { delete done[k]; if (t.touch[k]) { delete start[k]; delete skip[k]; done[k] = PakCalc.diffIso(today, t.touch[k]); } });
+    const inp = { now: 0, done: done, start: start, skip: skip, fs: fs };
+    let r = P.run(inp); const b = r.R.build;
+    if (b && b.act == null) {   // ฝน/ปีใหม่ ตั้งเองตามช่วงก่อสร้าง — กติกาเดียวกับ GoCheck.checkOne · ติ๊กเอง/เอาออกเอง ชนะ
+      const es = PakCalc.addIso(today, b.es), ef = PakCalc.addIso(today, b.ef); let ch = false;
+      Object.keys(AUTO).forEach(k => { if (!(k in f) && PakCalc[AUTO[k]](es, ef)) { fs[k] = true; ch = true; } });
+      if (ch) r = P.run(inp);
+    }
+    const raw = Math.max(0, r.open);
+    return { R: r.R, fs: fs, input: inp, raw: raw, open: PakCalc.diffIso(today, PakCalc.snapIso(PakCalc.addIso(today, raw))) };
+  }
+  /** เงื่อนไขข้อเดียวเลื่อนวันเปิดของสาขานี้กี่วัน (ก่อนปัดพฤหัส/เสาร์) */
+  function effect(P, input, t, today, id) {
+    return solve(P, input, t, today, { [id]: true }).raw - solve(P, input, t, today, { [id]: false }).raw;
+  }
+  /** แผนมาตรฐานนับจากวันรถตู้ (ไม่ดูวันจริง) · ไม่มีวันรถตู้ = null (ไม่เดา) */
+  function plan(P, input, fs, today) {
+    const van = input.done.van; if (van == null) return null;
+    const skip = input.skip.roadok && input.skip.road ? { road: true, roadok: true } : {};
+    const r = P.run({ now: van, done: {}, start: {}, skip: skip, fs: fs });
+    return { R: r.R, raw: r.open, open: PakCalc.diffIso(today, PakCalc.snapIso(PakCalc.addIso(today, r.open))) };
+  }
+  /** แบ่งวันตั้งแต่ from ถึงวันเปิดให้สำนัก: เดินย้อนจากวันเปิดเส้นเดียว → ผลรวม = จำนวนวันพอดี */
+  function chain(P, M, R, from) {
+    const LAG = {}, T = {}; M.deps.forEach(d => { LAG[d[0] + ">" + d[1]] = +d[2] || 0; });
+    let i = "open", t = R.open.ef, g = 0;
+    while (i && t > from && g++ < 100) {
+      const e = Math.max(R[i].es, from), k = P.step[i].team;
+      if (t > e) T[k] = (T[k] || 0) + t - e;
+      t = Math.min(t, e);
+      let n = null; P.pred[i].forEach(p => { if (Math.abs(R[p].ef + LAG[p + ">" + i] - R[i].es) < 1e-9 && (!n || R[p].es < R[n].es)) n = p; });
+      i = n;
+    }
+    return T;
+  }
+  return { fresh, edited, solve, effect, plan, chain, AUTO, A5 };
 });
 
 </script>
@@ -12594,6 +12667,7 @@ render();
     h += '<div style="margin-top:6px;font-weight:700;color:' + col + '">⇒ ทำได้จริง ' + dd(r.feas) +
       (r.pin ? (r.late > 0 ? " · ช้ากว่าที่ปัก " + r.late + " วัน" : " · ทันวันปัก " + dd(r.pin)) : "") + (why(r) ? " · ติด " + esc(why(r)) : "") +
       (r.status === "q" ? " · ❔ ข้อมูลยังไม่ครบ" : "") + "</div>";
+    if (window.PakSiteTab) h += '<button type="button" id="gck-site" class="go-btn-note" style="margin:6px 0 2px">📍 ดูขั้นงานและลองเงื่อนไขของสาขานี้</button>';   // 23 ธ.ค. 69 → มุมมองปักรายสาขา (pak-site-tab.js)
     h += '<div id="gck-datewarn" style="color:#b91c1c;font-weight:600;margin-top:2px"></div>';
     h += forms(code, r);
     return h;
@@ -12635,6 +12709,7 @@ render();
   function old(kind, code) { var ov = (S.D && S.D.ov) || {}, v = (ov[kind] || {})[code]; return kind === "cmx" ? window.GoCheck.parseCmx(v) : window.GoCheck.parseRd(v); }
   function keepY(n, o) { if (n && o && o.y && n.s === "got" && o.s === "got" && n.d && o.y <= n.d) n.y = o.y; }
   function wire(w, code) {
+    var bs = w.querySelector("#gck-site"); if (bs) bs.onclick = function () { window.PakSiteTab.open(code); };
     var b1 = w.querySelector("#gck-cmx-save"), b2 = w.querySelector("#gck-rd-save");
     if (b1) b1.onclick = function () {
       var o = { w: { s: val("gck-ws"), d: val("gck-wd") }, e: { s: val("gck-es"), d: val("gck-ed") } };
@@ -12699,6 +12774,215 @@ render();
     setPlan: function (ix) { S.plan = ix || null; if (S.D) { try { recalc(); } catch (e) { console.warn("[gck] setPlan:", e); } } },
     onChange: function (f) { if (typeof f === "function" && S.subs.indexOf(f) < 0) S.subs.push(f); },
     can: function () { var ov = (S.D && S.D.ov) || {}; return { cmx: canCmx(), rd: canRd(), n4f: canCmx() && ("n4f" in ov) }; } };
+})();
+
+</script>
+<script>/*PAK-SITE-TAB*/
+/* ============================================================================
+ * pak-site-tab.js — มุมมอง "📍 ปักรายสาขา" ในแท็บ Grand Opening (23 ธ.ค. 69 จี "ทำเลย ใส่ใน Pipeline จริง")
+ * ไฟล์นี้เก็บอะไร: หน้าจออย่างเดียว · ผังจากหน้า "ปักวันเปิดรายสาขา" ของ Expansion OS (pak-site.js) · ตัวเลขจาก pak-site-calc.js / GoCheck
+ * อ่านเมื่อ: จะแก้หน้าตา/ปุ่ม ของมุมมองนี้ · หน้าตัวอย่างที่จีดูแล้ว = prototype/pak_site_proto.html
+ * ⛔ ไม่เขียนข้อมูล: "ลอง" เก็บในหน่วยความจำของหน้าเท่านั้น · ปุ่มปัก = เปิดหน้าต่างปักเดิมของ Grand Opening แล้วเติมวันให้ คนกดบันทึกเอง
+ * วางใน Shadow DOM (CSS ไม่ชนกับของแอป · สีจากตัวแปร :root ของแอป โหมดมืดจึงเปลี่ยนตามเอง) · ปฏิทินเดิมแค่ซ่อน (.pks-on) ไม่ถูกแก้
+ * ป้าย "ปัก 1/2/3" ไม่แสดงในมุมมองนี้: นิยามของ OS (3 ธ.ค.) ไม่ตรงกับ pinStat ของแอป → เรียกชื่อขั้นตรง ๆ
+ * ==========================================================================*/
+(function () {
+  "use strict";
+  var sec = document.getElementById("tab-grandopen");
+  if (!sec || !window.PakSite || !window.PakCalc || !window.PAK_MODEL || !window.GoCheckTab || !window.GoCheck) { console.warn("[pks] ไม่มีโมดูลที่ต้องใช้ — ข้ามมุมมองปักรายสาขา"); return; }
+  var M = window.PAK_MODEL, PC = window.PakCalc, PS = window.PakSite, P = PC.create(M), S = P.step, TARGET = M.targetDefault;
+  var TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."], WD = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+  var TRY = {}, LIST = [], cur = "", flt = "left", tm = "left", on = false, sr = null, VIEW = null, T0 = "";
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function today() { return new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10); }   // วันไทย — แบบ go-check-tab.js
+  function iso(n) { return PC.addIso(T0, n); }
+  function dI(d, y) { return d ? +d.slice(8, 10) + " " + TH[+d.slice(5, 7) - 1] + (y === false ? "" : " " + (+d.slice(0, 4) + 543) % 100) : ""; }
+  function dN(n, y) { return dI(iso(n), y); }
+  function wd(d) { var p = d.split("-"); return WD[new Date(Date.UTC(+p[0], p[1] - 1, +p[2])).getUTCDay()]; }
+  function lane(k) { return esc(String(M.lanes[k] || k).replace(/ \(.*/, "")); }
+  function $(i) { return sr.getElementById(i); }
+
+  /* ---- รายชื่อสาขา = ทุกสาขาที่ตัวตรวจคำนวณให้ (มีวันปัก + ยังไม่ปัก) · เรียงตามวันปัก ยังไม่ปักอยู่ท้าย ---- */
+  function load() {
+    var st = window.GoCheckTab.state(), m = st.model || {}, seen = {}; T0 = today(); LIST = [];
+    (m.sites || []).concat(m.pool || []).forEach(function (s) {
+      var r = s && s.code && !seen[s.code] && window.GoCheck.result(s.code); if (!r || !r.input) return;
+      seen[s.code] = 1; LIST.push(r);
+    });
+    LIST.sort(function (a, b) { return (a.pin || "9999") < (b.pin || "9999") ? -1 : (a.pin || "9999") > (b.pin || "9999") ? 1 : a.code < b.code ? -1 : 1; });
+    if (!seen[cur]) { var w = LIST.filter(function (r) { return r.status === "x"; })[0] || LIST[0]; cur = w ? w.code : ""; }
+    return st;
+  }
+  function site(c) { return LIST.filter(function (r) { return r.code === c; })[0]; }
+  function tagOf(r) { return r.status === "x" ? '<span class="tag x">✗ +' + r.late + "</span>" : r.status === "q" ? '<span class="tag q">? ข้อมูลไม่พอ</span>' : r.status === "ok" ? '<span class="tag ok">✓ ทัน</span>' : '<span class="tag">ยังไม่ปัก</span>'; }
+  function noedit() { return document.body.hasAttribute("data-dpt-noedit"); }
+  function draftMode() { return sec.classList.contains("go-draft-mode"); }
+
+  function draw() {
+    if (!on || !sr) return;
+    var st = load(), s = site(cur);
+    $("wait").hidden = !!s; $("main").hidden = !s;
+    if (!s) { $("wait").textContent = st.err ? "⚠️ " + st.err : st.st === "ok" ? "ไม่มีสาขาให้แสดง" : "กำลังโหลดข้อมูลและคำนวณวันเปิด…"; return; }
+    $("asof").textContent = st.st === "ok" ? "ข้อมูล ณ " + st.at : "กำลังโหลดวันปักและบันทึกรัฐกิจ… ตัวเลขอาจเปลี่ยน"; $("err").hidden = !st.err; $("err").textContent = st.err ? "⚠️ " + st.err : "";
+    var t = TRY[cur] = TRY[cur] || PS.fresh(TARGET), ed = PS.edited(t, TARGET), inp = s.input, fc = PS.solve(P, inp, t, T0), R = fc.R, pl = PS.plan(P, inp, fc.fs, T0), pR = pl ? pl.R : null;
+    var off = function (d) { return PC.diffIso(T0, d); }, base = off(s.feas), van = inp.done.van, hasV = van != null, dp = function (n) { return hasV ? "D+" + Math.round(n - van) : "—"; };
+    if (!ed && fc.open !== base) console.warn("[pks] วันเปิดไม่ตรงกับตัวตรวจ " + cur + ": " + iso(fc.open) + " / " + s.feas);
+    var pin = s.pin ? off(s.pin) : null, known = t.ct !== "B" || t.days != null || R.hand.act != null, late = pin != null && fc.raw > pin ? fc.open - pin : 0, dl = fc.open - base;
+    var U = {}; s.unknown.forEach(function (u) { U[u.key] = 1; }); if (U.uttmp) U.utdoc = 1; if (U.hreg) U.lic = 1;
+    var isU = function (i) { return !!U[i] && R[i].act == null && !R[i].started && (R[i].skip || !R[i].on) && !t.touch[i] && !(i === "util" && "f_util" in t.f); };
+    var isDone = function (i) { return R[i].act != null && R[i].act <= 0; };
+    var nod = function (i) { return !P.anc.open[i] && i !== "open" && R[i].on && R[i].act == null && !R[i].started && !(pR && pR[i].ef >= 0); };   // ขั้นที่ไม่ดันวันเปิดและไม่มีวันในระบบ — ไม่ฟ้องว่าเลยแผน
+    var i1 = [["sign", "เซ็นสัญญา"], ["lc", "ผังอนุมัติ"], ["yun", "ยื่น อ.1"]];
+    $("h1").innerHTML = '<div class="code">' + esc(s.code) + '</div><div class="name">' + esc(s.name) + '</div><div class="pinline"><span class="lab">วันที่ปักไว้ในแอป</span>' + (s.pin ? "<b>" + wd(s.pin) + " " + dI(s.pin) + "</b>" : "<b>ยังไม่ปัก</b>") + (ed ? '<span class="tag try">กำลังลองเงื่อนไข</span>' : tagOf(s)) + '</div><div class="ms">' +
+      i1.filter(function (x) { return R[x[0]]; }).map(function (x) { var r = R[x[0]], ok = isDone(x[0]); return '<div class="' + (ok ? "on" : "") + '">' + x[1] + "<b>" + (ok ? "✓ " + (r.implied ? "ผ่านแล้ว" : dN(r.act)) : "คาด " + dN(r.ef)) + "</b></div>"; }).join("") + "</div>";
+    var ro = noedit(), btn = "";
+    if (!ro) btn = '<button class="btn pri" id="pin"' + (known ? "" : " disabled") + ">" + (draftMode() ? "ไปปักร่างวันที่ " : "ไปปักวันที่ ") + (ed ? "(ที่ลอง) " : "") + (known ? dN(fc.open) : "—") + "</button>";
+    $("h2").innerHTML = '<div class="lab">วันเปิดที่ทำได้จริง</div><div class="big ' + (!known || pin == null ? "" : late ? "bad" : "good") + '">' + (known ? wd(iso(fc.open)) + " " + dN(fc.open) : "ส่งมอบ + " + (fc.raw - R.hand.ef) + " วัน") + "</div>" +
+      '<div class="verdict ' + (!known ? "q" : late ? "bad" : pin == null ? "" : s.unknown.length ? "q" : "good") + '">' + (!known ? "ยังไม่กรอกว่าเจ้าของที่ใช้กี่วัน · เร็วสุด " + dN(fc.open) : pin == null ? "ยังไม่มีวันปักให้เทียบ" : late ? "ไม่ทันวันที่ปัก ช้า " + late + " วัน" : "ทันวันที่ปัก" + (s.unknown.length ? " แต่ยังขาดข้อมูล " + s.unknown.length + " เรื่อง" : "")) + "</div>" +
+      '<div class="note">' + (ed ? "จากข้อมูลจริง " + dN(base) + " → ที่ลอง " + dN(fc.open) + " (" + (dl > 0 ? "+" : "") + dl + " วัน)" : "อีก " + fc.open + " วันจากวันนี้ · เปิดเฉพาะพฤหัสหรือเสาร์") + "</div>" + '<div class="acts">' + btn + (s.pin ? '<button class="btn" id="incal">ดูในปฏิทิน</button>' : "") + "</div>";
+    var mode = hasV ? tm : "left", Tm = mode === "left" ? PS.chain(P, M, R, 0) : PS.chain(P, M, pR, van), ks = Object.keys(Tm).sort(function (a, b) { return Tm[b] - Tm[a]; }), mx = Math.max.apply(null, [1].concat(ks.map(function (k) { return Tm[k]; }))), sum = ks.reduce(function (a, k) { return a + Tm[k]; }, 0);
+    $("h3").innerHTML = '<div class="lab">วันอยู่ที่สำนักไหน (รวม ' + sum + ' วัน)</div><div class="mini"><button data-tm="left" class="' + (mode === "left" ? "on" : "") + '">ที่เหลือจากวันนี้</button><button data-tm="plan" class="' + (mode === "plan" ? "on" : "") + '"' + (hasV ? "" : " disabled") + ">ตามแผนมาตรฐาน</button></div>" +
+      (ks.map(function (k) { return '<div class="tr"><span>' + lane(k) + '</span><span class="b" style="width:' + Tm[k] / mx * 100 + "%;background:var(--l-" + k + ')"></span><span class="v">' + Tm[k] + " วัน</span></div>"; }).join("") || '<div class="note">ไม่มีขั้นที่เหลือแล้ว</div>');
+    var tg = +t.target || 0, nd = P.ids.filter(function (i) { return R[i].act != null && !R[i].implied && !t.touch[i]; }).length, df = pl ? fc.open - pl.open : 0, ov = hasV ? fc.open - van - tg : 0;
+    $("kp").innerHTML = "<div>รถตู้อนุมัติ (D0)<b>" + (hasV ? dN(van) : "—") + "</b>" + (hasV ? "ผ่านมา " + -van + " วัน" : "ไม่มีวันในชีต") + "</div><div>แผนมาตรฐาน<b>" + (pl ? dp(pl.open) : "—") + "</b>" + (pl ? dN(pl.open) : "") + '</div><div class="' + (!pl ? "" : df > 0 ? "bad" : "good") + '">คาดการณ์จากวันจริง<b>' + (hasV ? dp(fc.open) : dN(fc.open)) + "</b>" + (!pl ? "" : df > 0 ? "ช้ากว่าแผน " + df + " วัน" : df < 0 ? "เร็วกว่าแผน " + -df + " วัน" : "ตรงแผน") +
+      '</div><div class="' + (!hasV || !tg ? "" : ov > 0 ? "bad" : "good") + '">เทียบเป้า ' + tg + " วัน<b>" + (hasV && tg ? (ov > 0 ? "+" : "") + ov : "—") + "</b>" + (hasV && tg ? (ov > 0 ? "เกินเป้า" : "อยู่ในเป้า") : "") + "</div><div>มีวันจริงแล้ว<b>" + nd + "/" + P.ids.length + "</b>ขั้น</div>";
+    var a5n = { a5_80: "สภาพ 80%", a5_90: "สภาพ 90%", a5_100: "สภาพ 100%", a5_none: "ไม่ต้องตรวจ" }, a5v = Object.keys(a5n).filter(function (k) { return inp.fs[k]; }).map(function (k) { return a5n[k]; }).join(" · ") || "ผ่านแล้ว / ไม่ระบุ";
+    $("form").innerHTML = '<label><span>วันรถตู้อนุมัติ (จากชีต)</span><div class="ro">' + (hasV ? dN(van) : "—") + '</div></label><label><span>เป้ารวม (วัน)</span><input type="number" min="0" data-k="target" value="' + esc(t.target) + '"></label>' +
+      '<label class="w"><span>ตรวจ อ.5 รอบไหน</span><select data-k="a5"><option value="">ตามข้อมูลในแอป (' + esc(a5v) + ")</option>" + [["80", "ลอง: สภาพ 80%"], ["90", "ลอง: สภาพ 90%"], ["100", "ลอง: สภาพ 100% + รับรองอาคาร"], ["none", "ลอง: ไม่ต้องตรวจ"]].map(function (o) { return '<option value="' + o[0] + '"' + (t.a5 === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label class="w"><span>ประเภทสัญญา</span><select data-k="ct"><option value="A">A · เจ้าของที่ไม่ต้องทำอะไร</option><option value="B"' + (t.ct === "B" ? " selected" : "") + ">B · เจ้าของที่รื้อหรือถมเอง</option></select></label>" +
+      (t.ct === "B" ? '<div class="ctb"><label><input type="checkbox" data-k="ownFill"' + (t.ownFill ? " checked" : "") + '>เจ้าของถมดินเอง</label><label class="col"><span>เจ้าของใช้กี่วันหลังได้ อ.1</span><input type="number" min="0" data-k="days" value="' + (t.days == null ? "" : t.days) + '"></label></div>' : "") + '<div class="note w">แอปยังไม่มีข้อมูลประเภทสัญญา จึงคิดเป็น A ทุกสาขาจนกว่าจะเลือกลอง</div>';
+    $("fac").innerHTML = M.factors.map(function (f) {
+      var now = !!fc.fs[f.id], d = PS.effect(P, inp, t, T0, f.id), sub = "";
+      if (f.id in t.f) sub = "ที่ลอง"; else if (PS.AUTO[f.id]) sub = now ? "ตั้งเองตามช่วงก่อสร้าง " + dN(R.build.es, false) + " – " + dN(R.build.ef) : ""; else if (now) sub = "จากข้อมูลในแอป";
+      return '<label class="fac' + (now ? " on" : "") + '"><input type="checkbox" data-f="' + f.id + '"' + (now ? " checked" : "") + '><span class="fn">' + esc(f.name) + '</span><span class="ef' + (d > 0 ? " hot" : "") + '">' + (d > 0 ? "+" + d + " วัน" : "ไม่กระทบ") + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</label>";
+    }).join("");
+    var opn = M.steps.filter(function (x) { return x.durQ || x.status === "open"; }).map(function (x) { return x.name + (x.durQ ? " (ยังไม่มีจำนวนวัน)" : ""); }), li = function (a) { return '<ul class="q">' + a.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>"; };
+    $("ask").innerHTML = (s.unknown.length ? '<div class="askb"><b>สาขานี้ขาดข้อมูล ' + s.unknown.length + " เรื่อง</b>" + li(s.unknown.map(function (u) { return u.what + " — " + u.who; })) + "</div>" : '<div class="note" style="margin-bottom:8px">สาขานี้ข้อมูลครบ</div>') +
+      "<details><summary>ข้อมูลของโมเดลที่ยังขัดกัน (" + M.conflicts.length + ")</summary>" + li(M.conflicts) + "</details><details><summary>ขั้นที่โมเดลยังไม่ล็อก (" + opn.length + ")</summary>" + li(opn) + "</details>";
+
+    /* ---- ตารางขั้น + แท่งเวลา ---- */
+    var rows = P.ids.slice().sort(function (a, b) { var x = pR || R; return x[a].es - x[b].es || x[a].ef - x[b].ef; });
+    var show = rows.filter(function (i) { return flt === "all" || (flt === "crit" ? R[i].crit : isU(i) || (R[i].on && !R[i].skip && !isDone(i) && !nod(i))); });
+    var ES = show.filter(function (i) { return !R[i].skip && !nod(i); }).map(function (i) { return R[i].es; }), lo = flt === "all" ? (hasV ? van : Math.min.apply(null, [-14].concat(ES))) : Math.min.apply(null, [-14].concat(ES)) - 5, hi = Math.max(fc.open, pin || 0, flt === "all" && pl ? pl.open : 0) + 4;
+    var X = function (n) { return Math.max(0, Math.min(100, (n - lo) / (hi - lo) * 100)); }, mon = [], y = +iso(lo).slice(0, 4), m = +iso(lo).slice(5, 7) + 1;
+    for (; ; m++) { if (m > 12) { m = 1; y++; } var o = off(y + "-" + String(m).padStart(2, "0") + "-01"); if (o > hi) break; mon.push([o, TH[m - 1]]); }
+    var stp = Math.ceil(mon.length / 9), near = pin != null && Math.abs(X(pin) - X(0)) < 17, pinL = pin != null && pin < 0;
+    $("thd").innerHTML = '<tr><th style="width:22%">ขั้น</th><th>สำนัก</th><th>แผน</th><th title="แก้วันเพื่อลองดูผล — ไม่บันทึก">เสร็จจริง (แก้เพื่อลอง)</th><th>คาดเสร็จ</th><th>สถานะ</th><th style="width:32%"><div class="gh">' + mon.filter(function (z, k) { return k % stp === 0 && X(z[0]) < 94; }).map(function (z) { return '<span style="left:' + X(z[0]) + '%">' + z[1] + "</span>"; }).join("") +
+      '<span class="t" style="left:' + X(0) + "%;" + (near ? (pinL ? "transform:none;padding-left:4px" : "transform:translateX(-100%);padding-right:4px") : "") + '">วันนี้</span>' + (pin != null && pin >= lo ? '<span class="t pin" style="left:' + X(pin) + "%;" + (near ? (pinL ? "transform:translateX(-100%);padding-right:4px" : X(pin) > 90 ? "transform:translateX(-100%);padding-right:4px" : "transform:none;padding-left:4px") : X(pin) > 88 ? "transform:translateX(-100%);padding-right:4px" : "") + '">วันปัก</span>' : "") + "</div></th></tr>";
+    $("tb").innerHTML = show.map(function (i) {
+      var x = S[i], r = R[i], p = pR && pR[i], unk = isU(i), dn = isDone(i), nd2 = nod(i), offr = !unk && (!r.on || r.skip), txt, c = "", d;
+      if (unk) { txt = "ยังไม่มีข้อมูล"; c = "unk"; } else if (offr) txt = "ไม่ต้องทำ"; else if (nd2) txt = "ไม่มีวันในระบบ";
+      else if (dn && r.implied) { txt = "ผ่านแล้ว ไม่มีวัน"; c = "ok"; }
+      else if (dn) { d = p ? r.act - p.ef : 0; txt = !p ? "เสร็จ" : d > 0 ? "เสร็จ ช้า " + d + " วัน" : d < 0 ? "เสร็จ เร็ว " + -d + " วัน" : "เสร็จ ตรงแผน"; c = d > 0 ? "" : "ok"; }
+      else if (r.started) { txt = p && p.ef < 0 ? "กำลังทำ เลยแผน " + -p.ef + " วัน" : "กำลังทำ"; c = p && p.ef < 0 ? "late" : "due"; }
+      else if (p && p.ef < 0) { txt = "เลยแผน " + -p.ef + " วัน"; c = "late"; } else if (p ? p.es <= 0 : r.es <= 0) { txt = "ควรกำลังทำ"; c = "due"; } else txt = "รอ";
+      var live = !offr && !unk && !nd2, act = fc.input.done[i], v = act != null ? iso(act) : "", fe = i === "open" ? fc.open : r.ef, bar = "", col = "background:var(--l-" + x.team + ")";
+      if (live && (dn || r.es < 0)) bar += '<div class="f" style="left:' + X(r.es) + "%;width:" + Math.max(.4, X(Math.min(fe, 0)) - X(r.es)) + "%;" + col + '"></div>';
+      if (live && !dn && fe >= 0) bar += '<div class="f fut" style="left:' + X(Math.max(0, r.es)) + "%;width:" + Math.max(.6, X(fe) - X(Math.max(0, r.es))) + "%;" + col + '"></div>';
+      if (p && p.on && !offr && p.ef >= lo) bar = '<div class="p" style="left:' + X(p.es) + "%;width:" + Math.max(.6, X(p.ef) - X(p.es)) + '%"></div>' + bar;
+      return '<tr class="' + (offr ? "off" : "") + (r.crit ? " cr" : "") + '"><td class="nm2">' + esc(x.name) + '<span class="src">' + esc(x.src) + '</span></td><td><span class="lane"><i style="' + col + '"></i>' + lane(x.team) + '</span></td><td class="d">' +
+        (p && p.on && !offr ? (p.du ? dN(p.es, false) + " – " : "") + dN(i === "open" ? pl.open : p.ef, false) + ' <span class="note">' + p.du + " วัน</span>" : "—") + "</td><td>" +
+        (offr || i === "open" || i === "van" ? (v ? '<span class="d">' + dN(act) + "</span>" : "") : '<input type="date" class="' + (v ? "" : "empty") + '" data-d="' + i + '" value="' + v + '" aria-label="ลองวันเสร็จจริง ' + esc(x.name) + '">' + (i in t.touch ? '<span class="tag try">ลอง</span>' : "")) + '</td><td class="d">' +
+        (nd2 ? '<span class="note">ไม่กระทบวันเปิด</span>' : offr || unk || dn ? "" : "<b>" + dN(fe) + "</b>") + '</td><td><span class="st ' + c + '">' + txt + '</span></td><td><div class="g">' + bar + '<div class="v" style="left:' + X(0) + '%"></div>' + (pin != null && pin >= lo ? '<div class="v pin" style="left:' + X(pin) + '%"></div>' : "") + "</div></td></tr>";
+    }).join("") || '<tr><td colspan="7" class="note">ไม่มีขั้นในมุมมองนี้</td></tr>';
+    Array.prototype.forEach.call(sr.querySelectorAll("#flt button"), function (b) { b.classList.toggle("on", b.getAttribute("data-v") === flt); });
+    $("reset").disabled = !ed; $("s").placeholder = s.code + " · " + s.name; VIEW = { s: s, t: t, fc: fc, pl: pl, rows: rows };
+  }
+
+  /* ---- ปุ่มปัก: เปิดหน้าต่างเดิม + เติมวัน (ไม่กดบันทึกให้) ---- */
+  function goPin() {
+    if (!VIEW || !window.GO) return; var c = VIEW.s.code, d = iso(VIEW.fc.open), w = document.getElementById("go-editor"); if (!w) return;
+    window.GO.edit(c);
+    var ti = w.querySelector(".go-ed-title");
+    if (w.style.display !== "none" && ti && ti.textContent.indexOf(c) >= 0) {
+      ["go-ed-date", "rsd-" + c].forEach(function (id) { var e = document.getElementById(id); if (e) { e.value = d; e.dispatchEvent(new Event("input", { bubbles: true })); } });   // input = ให้คำเตือน/ส่งมอบพื้นที่คิดใหม่เหมือนพิมพ์เอง
+      return;
+    }
+    if (typeof window.GO.addOn !== "function") return;   // ยังไม่อยู่ในปฏิทิน (ยังไม่เคยปัก) → หน้าต่าง "เพิ่มสาขา" เดิมของวันนั้น คัดชื่อไว้ให้ คนกดเลือกเอง
+    window.GO.addOn(d); var q = document.getElementById("go-add-q"); if (q) { q.value = c; window.GO.addFilter(); }
+  }
+  function csv() {
+    var v = VIEW, R = v.fc.R, q = function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; };
+    var L = [["ขั้น", "สำนัก", "แผนเริ่ม", "แผนเสร็จ", "เสร็จจริง", "คาดเสร็จ", "ดันวันเปิด"]].concat(v.rows.filter(function (i) { return R[i].on; }).map(function (i) { var p = v.pl && v.pl.R[i], a = v.fc.input.done[i]; return [S[i].name, M.lanes[S[i].team], p ? iso(p.es) : "", p ? iso(p.ef) : "", a != null ? iso(a) : "", iso(i === "open" ? v.fc.open : R[i].ef), R[i].crit ? "ใช่" : ""]; }));
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + L.map(function (r) { return r.map(q).join(","); }).join("\r\n")], { type: "text/csv" })); a.download = "ปักรายสาขา_" + v.s.code + (PS.edited(v.t, TARGET) ? "_ลอง" : "") + ".csv"; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  /* ---- ค้นหา ---- */
+  function list(q) {
+    q = String(q || "").trim().toLowerCase(); var L = LIST.filter(function (r) { return (r.code + " " + r.name).toLowerCase().indexOf(q) >= 0; });
+    $("sl").innerHTML = L.map(function (r) { return '<button type="button" data-c="' + esc(r.code) + '"><b>' + esc(r.code) + '</b><span class="nm">' + esc(r.name) + '</span><span class="note">' + (r.pin ? dI(r.pin) : "") + "</span>" + tagOf(r) + "</button>"; }).join("") || '<div class="note" style="padding:8px">ไม่พบสาขานี้ในรายการที่ยังไม่เปิด</div>'; $("sl").hidden = false;
+  }
+  function go(c) { cur = c; $("s").value = ""; $("sl").hidden = true; draw(); }
+  function step(n) { var i = LIST.map(function (r) { return r.code; }).indexOf(cur); if (LIST.length) go(LIST[(i + n + LIST.length) % LIST.length].code); }
+
+  var CSS = ':host{display:block;font-size:13px;line-height:1.5;color:var(--text);--l-exec:#64748b;--l-hunt:#0ea5e9;--l-neg:#e8590c;--l-svy:#6366f1;--l-gov:#7c3aed;--l-utl:#ca8a04;--l-des:#0ca678;--l-con:#2563eb;--l-own:#78716c;--l-setup:#db2777;--tr:#7c3aed}' +
+    '*{box-sizing:border-box}[hidden]{display:none!important}button,input,select{font:inherit;color:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;min-width:0}.sec{margin:0 0 10px;font-size:14px;font-weight:700}.sec i{font-style:normal;color:var(--t2);font-weight:600;margin-right:6px}' +
+    '.note{color:var(--t2);font-size:12px}#wait{padding:40px;text-align:center;color:var(--t2)}.err{color:var(--red);font-weight:600;margin-bottom:8px}.pickrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.pk{position:relative;flex:1 1 320px;max-width:520px}.pk input{width:100%;padding:9px 12px;border:1px solid var(--border2);border-radius:9px;background:var(--surface)}.pk input::placeholder{color:var(--text);opacity:1}.pk input:focus::placeholder{color:var(--t3)}' +
+    '.pkl{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--border2);border-radius:10px;box-shadow:0 12px 30px rgba(13,20,33,.16);max-height:380px;overflow:auto;padding:4px}.pkl button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:7px 9px;border-radius:7px;cursor:pointer}.pkl button:hover,.pkl button:focus{background:var(--bbg)}.pkl b{white-space:nowrap}.pkl .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pkl .note{white-space:nowrap}' +
+    '.tag{font-size:11px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap;background:var(--s3);color:var(--t2)}.tag.x{background:#b91c1c;color:#fff}.tag.q{background:#fde68a;color:#78350f}.tag.ok{background:var(--gbg);color:var(--green)}.tag.try{background:var(--tr);color:#fff}.btn{border:1px solid var(--border2);background:var(--surface);border-radius:9px;padding:8px 13px;font-weight:600;cursor:pointer}.btn:hover{background:var(--s2)}.btn.pri{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.btn.pri:hover{background:#1e40af}.btn:disabled{opacity:.45;cursor:default}.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}' +
+    '.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) minmax(0,1fr);margin-bottom:12px;padding:0}.hero>div{padding:18px 20px;min-width:0}.hero>div+div{border-left:1px solid var(--border)}.code{font-weight:700;color:var(--blue)}.name{font-size:21px;font-weight:700;line-height:1.3;margin:1px 0 8px}.lab{font-size:12px;color:var(--t2);font-weight:600}.pinline{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}.pinline b{font-size:16px}' +
+    '.big{font-size:36px;font-weight:800;line-height:1.2}.big.bad,.verdict.bad{color:var(--red)}.big.good,.verdict.good{color:var(--green)}.verdict{font-weight:700;margin:2px 0 3px}.verdict.q{color:var(--yellow)}.ms{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.ms div{border:1px dashed var(--border2);border-radius:9px;padding:6px 9px;font-size:12px;color:var(--t2)}.ms b{display:block;font-size:13px;color:var(--text)}.ms .on{border:1px solid var(--gmid);background:var(--gbg)}.ms .on b{color:var(--green)}' +
+    '.tr{display:grid;grid-template-columns:86px 1fr 52px;gap:8px;align-items:center;margin:5px 0;font-size:12.5px}.tr .b{height:10px;border-radius:0 4px 4px 0;min-width:3px}.tr .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.mini{display:inline-flex;gap:2px;background:var(--s3);border-radius:7px;padding:2px;margin:4px 0 6px}.mini button{border:0;background:none;border-radius:5px;padding:3px 9px;font-size:12px;font-weight:600;color:var(--t2);cursor:pointer}.mini button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(13,20,33,.12)}' +
+    '.kp{display:grid;grid-template-columns:repeat(5,1fr);margin-bottom:12px;padding:0}.kp div{padding:11px 18px;color:var(--t2);font-size:12px}.kp div+div{border-left:1px solid var(--border)}.kp b{display:block;font-size:18px;color:var(--text);font-variant-numeric:tabular-nums}.kp .bad b{color:var(--red)}.kp .good b{color:var(--green)}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr) minmax(0,1fr);gap:12px;margin-bottom:12px;align-items:start}' +
+    '.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form .w{grid-column:1/3}.form label>span{display:block;font-size:12px;color:var(--t2);margin-bottom:3px}.form input:not([type=checkbox]),.form select{width:100%;padding:7px 9px;border:1px solid var(--border2);border-radius:8px;background:var(--surface)}.ro{padding:7px 0;font-weight:600}.ctb{grid-column:1/3;background:var(--s2);border:1px solid var(--border);border-radius:9px;padding:10px 12px;display:grid;gap:7px}.ctb label{display:flex;gap:8px;align-items:center}.ctb label.col{display:block}' +
+    '#fac{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(6,auto);column-gap:26px}.fac{display:grid;grid-template-columns:18px 1fr auto;gap:0 9px;align-items:center;padding:6px 0;border-top:1px solid var(--border);cursor:pointer}.fac:nth-child(6n+1){border-top:0}.fac input{width:16px;height:16px;margin:0;accent-color:#1d4ed8}.fac.on .fn{font-weight:700}.fac small{grid-column:2/4;color:var(--t2);font-size:11.5px}.ef{font-weight:600;color:var(--t2);font-size:12px;white-space:nowrap}.ef.hot{color:var(--red);font-weight:700}' +
+    'ul.q{margin:0;padding-left:18px}ul.q li{margin:3px 0}.askb{background:var(--ybg);border:1px solid var(--ymid);border-radius:9px;padding:9px 12px;margin-bottom:10px}summary{cursor:pointer;font-weight:600;color:var(--t2);padding:4px 0}.th2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.th2 .sec,.th2 .mini{margin:0}.leg{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12px;color:var(--t2);margin-left:auto}.leg i{display:inline-block;vertical-align:-1px;margin-right:5px;border-radius:2px}' +
+    '.tw{overflow-x:auto;overflow-y:hidden}table{border-collapse:collapse;width:100%;min-width:1000px}th{font-size:12px;font-weight:600;color:var(--t2);text-align:left;padding:7px 8px;border-bottom:1px solid var(--border2);white-space:nowrap}td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:middle}.d{white-space:nowrap;font-variant-numeric:tabular-nums}.nm2{font-weight:600}.src{display:none;font-size:11.5px;font-weight:400;color:var(--t2)}.showsrc .src{display:block}.lane{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px}.lane i{width:9px;height:9px;border-radius:3px;flex:none}' +
+    'tr.off td{color:var(--t3)}tr.off .nm2{font-weight:400}tr.cr td:first-child{box-shadow:inset 3px 0 0 var(--red)}td input[type=date]{border:1px solid transparent;border-radius:6px;padding:2px 4px;background:none;width:112px;font-size:12px}td input[type=date]:hover,td input[type=date]:focus{border-color:var(--border2);background:var(--surface)}td input.empty:not(:focus){color:var(--t3)}.st{font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--s3);color:var(--t2);white-space:nowrap;display:inline-block}.st.late{background:var(--rbg);color:var(--red)}.st.ok{background:var(--gbg);color:var(--green)}.st.due{background:var(--bbg);color:var(--blue)}.st.unk{background:var(--ybg);color:var(--yellow)}' +
+    '.g{position:relative;height:22px;min-width:270px}.g>div{position:absolute}.p{top:3px;height:5px;border-radius:2px;background:var(--border2)}.f{top:11px;height:8px;border-radius:2px;min-width:3px}.f.fut{opacity:.42}.g .v{top:-7px;bottom:-7px;width:0;border-left:1.5px solid var(--text)}.g .v.pin{border-left:1.5px dashed var(--blue)}.gh{position:relative;height:30px;min-width:270px;overflow:hidden;font-weight:500}.gh span{position:absolute;bottom:0;font-size:11px}.gh .t{transform:translateX(-50%);top:0;bottom:auto;font-weight:700;color:var(--text)}.gh .t.pin{color:var(--blue)}' +
+    '@media(max-width:1050px){.hero,.cols{grid-template-columns:minmax(0,1fr)}.hero>div+div{border-left:0;border-top:1px solid var(--border)}.kp{grid-template-columns:repeat(2,1fr)}.kp div+div{border-left:0}.leg{margin-left:0}}@media(max-width:700px){#fac{display:block}}';
+  var HTML = '<div class="err" id="err" hidden></div><div class="card" id="wait"></div><div id="main" hidden><div class="pickrow"><div class="pk"><input id="s" autocomplete="off" aria-label="ค้นหารหัสหรือชื่อสาขา"><div class="pkl" id="sl" hidden></div></div><button class="btn" id="prev" aria-label="สาขาก่อนหน้า">‹</button><button class="btn" id="next" aria-label="สาขาถัดไป">›</button><button class="btn" id="reset">ล้างที่ลอง</button><button class="btn" id="csv">⬇ ตาราง CSV</button><span class="note" id="asof"></span></div>' +
+    '<div class="card hero"><div id="h1"></div><div id="h2"></div><div id="h3"></div></div><div class="card kp" id="kp"></div><div class="cols"><section class="card"><h2 class="sec"><i>01</i>ข้อมูลพื้นฐาน</h2><div class="form" id="form"></div></section><section class="card"><h2 class="sec"><i>02</i>เงื่อนไขของสาขานี้</h2><div class="note" style="margin:-6px 0 6px">ติ๊กเพื่อลองดูว่าวันเปิดของสาขานี้เลื่อนกี่วัน · ไม่บันทึก</div><div id="fac"></div></section><section class="card"><h2 class="sec"><i>03</i>ยังต้องถาม</h2><div id="ask"></div></section></div>' +
+    '<section class="card" id="tbox"><div class="th2"><h2 class="sec"><i>04</i>ลำดับขั้นและตัวที่ดันวันเปิด</h2><div class="mini" id="flt"><button data-v="left">ยังไม่เสร็จ</button><button data-v="crit">เฉพาะที่ดันวันเปิด</button><button data-v="all">ทั้ง ' + P.ids.length + ' ขั้น</button></div><label class="note"><input type="checkbox" id="src"> ดูที่มา</label><div class="leg"><span><i style="width:18px;height:5px;background:var(--border2)"></i>แผนมาตรฐาน</span><span><i style="width:18px;height:8px;background:var(--l-con)"></i>เกิดขึ้นแล้ว</span><span><i style="width:18px;height:8px;background:var(--l-con);opacity:.42"></i>คาดการณ์</span><span><i style="width:3px;height:12px;background:var(--red)"></i>ขั้นนี้ช้า วันเปิดเลื่อนตาม</span></div></div><div class="tw"><table><thead id="thd"></thead><tbody id="tb"></tbody></table></div></section></div>';
+
+  function mount() {
+    var host = document.createElement("div"); host.id = "pks-root"; sec.insertBefore(host, document.getElementById("go-editor") || null);
+    sr = host.attachShadow({ mode: "open" }); sr.innerHTML = "<style>" + CSS + "</style>" + HTML;
+    $("s").onfocus = function () { list(""); }; $("s").oninput = function (e) { list(e.target.value); };
+    $("s").onkeydown = function (e) { if (e.key === "Enter") { var b = $("sl").querySelector("button"); if (b) { e.target.blur(); go(b.getAttribute("data-c")); } } if (e.key === "Escape") { $("sl").hidden = true; e.target.blur(); } };
+    $("prev").onclick = function () { step(-1); }; $("next").onclick = function () { step(1); }; $("reset").onclick = function () { delete TRY[cur]; draw(); }; $("csv").onclick = csv;
+    $("src").onchange = function (e) { $("tbox").classList.toggle("showsrc", e.target.checked); };
+    sr.addEventListener("click", function (e) {
+      if (!e.target.closest(".pk")) $("sl").hidden = true;
+      var b = e.target.closest("button"); if (!b) return;
+      if (b.hasAttribute("data-c")) go(b.getAttribute("data-c")); else if (b.id === "pin") goPin(); else if (b.id === "incal") { var c = cur; set(false); if (window.GO.jump) window.GO.jump(c); }
+      else if (b.hasAttribute("data-tm")) { tm = b.getAttribute("data-tm"); draw(); } else if (b.hasAttribute("data-v")) { flt = b.getAttribute("data-v"); draw(); }
+    });
+    document.addEventListener("click", function (e) { if (e.target !== host) $("sl").hidden = true; });
+    sr.addEventListener("change", function (e) {
+      var el = e.target, t = TRY[cur], f = el.getAttribute("data-f"), k = el.getAttribute("data-k"), d = el.getAttribute("data-d"); if (!t) return;
+      if (f) { t.f[f] = el.checked; if (el.checked && f === "f_fill12") t.f.f_fill2 = false; if (el.checked && f === "f_fill2") t.f.f_fill12 = false; }   // ถมดินมีได้ช่วงความสูงเดียว
+      else if (k) t[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? (el.value === "" ? null : +el.value) : k === "a5" ? el.value || null : el.value;
+      else if (d) t.touch[d] = el.value || ""; else return;
+      draw();
+    });
+  }
+
+  /* ---- ปุ่มสลับมุมมอง + ซ่อนของปฏิทินเดิมระหว่างดู ---- */
+  var st = document.createElement("style");
+  st.textContent = '#pks-sw{display:inline-flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px;margin:0 0 12px}#pks-sw button{border:0;background:none;border-radius:7px;padding:6px 14px;font:inherit;font-weight:600;color:var(--t2);cursor:pointer}#pks-sw button.on{background:#1d4ed8;color:#fff}#pks-root{display:none}#tab-grandopen.pks-on>#pks-root{display:block}' +
+    '#tab-grandopen.pks-on>*:not(.page-head):not(#pks-sw):not(#pks-root):not(#go-editor):not(#go-modebar){display:none!important}#tab-grandopen.pks-on:not(.go-draft-mode)>#go-modebar{display:none!important}';
+  document.head.appendChild(st);
+  var sw = document.createElement("div"); sw.id = "pks-sw"; sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "มุมมอง Grand Opening");
+  sw.innerHTML = '<button type="button" data-p="0" class="on" aria-pressed="true">📅 ปฏิทิน</button><button type="button" data-p="1" aria-pressed="false">📍 ปักรายสาขา</button>';
+  sec.insertBefore(sw, document.getElementById("go-modebar") || sec.firstChild);
+  sw.onclick = function (e) { var b = e.target.closest("button"); if (b) set(b.getAttribute("data-p") === "1"); };
+  function set(v, code) {
+    on = !!v; if (code) cur = code; if (on && !sr) mount();
+    sec.classList.toggle("pks-on", on);
+    Array.prototype.forEach.call(sw.children, function (b) { var x = (b.getAttribute("data-p") === "1") === on; b.classList.toggle("on", x); b.setAttribute("aria-pressed", x); });
+    if (on) draw();
+  }
+  window.GoCheckTab.onChange(function () { draw(); });
+  new MutationObserver(function () { draw(); }).observe(document.body, { attributes: true, attributeFilter: ["data-dpt-noedit"] });
+  /* ค้นหาบนหัวเว็บ + "ไปที่ปฏิทิน" จากแท็บอื่น ต้องไม่พาไปหน้าที่ถูกซ่อนอยู่ */
+  (function hook() {
+    var G = window.GO; if (!G || !G.xfind || !G.jump) { setTimeout(hook, 1000); return; }
+    var xf = G.xfind, jp = G.jump;
+    G.xfind = function (q) { var r = xf.apply(this, arguments); if (on && r && r.code && window.GoCheck.result(r.code)) { cur = r.code; draw(); } return r; };
+    G.jump = function () { if (on) set(false); return jp.apply(this, arguments); };
+  })();
+  window.PakSiteTab = { open: function (code) { if (typeof window.showTab === "function") window.showTab("grandopen"); if (window.GO && window.GO.close) window.GO.close(); set(true, code); window.scrollTo(0, 0); }, close: function () { set(false); }, isOn: function () { return on; } };
 })();
 
 </script>
