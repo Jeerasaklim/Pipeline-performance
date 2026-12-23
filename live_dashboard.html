@@ -1502,7 +1502,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=180553" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=185747" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -6256,10 +6256,10 @@ setTimeout(applyBoard,300);
   /* ---- คอลัมน์ (index 0) ---- */
   const SLA_VAN = 11, SLA_SURV = 12, SLA_SURVRES = 13, SLA_LEVEL = 14;   // SLA L ผู้บริหารพิจารณาทำเล · M รังวัด · N ส่งผลรังวัด · O วัดค่าระดับ (ขั้นก่อนเซ็น — กันสาขายังไม่เซ็นถูกนับจากรถตู้วันนี้)
   const SLA_N4 = 20, SLA_PLANIN = 21, SLA_PLANOK = 22;                    // SLA U กรอก น.4 · V เข้าผังอนุมัติ · W อนุมัติผัง (23 ธ.ค. 69 จี "ไปเอาจาก Gtank ไม่ใช่เดา")
-  const SLA_SIGN = 26, SLA_WAIVER = 46;                                   // SLA AA วันเซ็น · AU อนุโลม อ.1 (ยื่น/ได้ ผ่าน afParseO1)
+  const SLA_SIGN = 26, SLA_WAIVER = 46, SLA_HREG = 49;                                   // SLA AA วันเซ็น · AU อนุโลม อ.1 (ยื่น/ได้ ผ่าน afParseO1)
   const REG = { utdoc: 5, utreq: 6, uttmp: 7, wperm: 10, eperm: 13, hreq: 14, hreg: 15 };
   const REG_LIC = [[21, 22], [24, 25], [26, 27], [28, 29], [30, 31], [23, 23], [32, 32]];   // งานทะเบียน [ยื่น, ได้]: สุรา · ซากสัตว์ · อาหาร · อันตราย 2 ใบ · ภาษีป้าย · ภพ.06 ("-" = ไม่ต้องมี)   // แท็บงานทะเบียน (Tank gid 347920672)
-  const CON_ROW0 = 3, CON_CODE = 2, CON_PERMIT = 63, CON_O1ST = 97, CON_PRECON_START = 117, CON_PRECON_DONE = 120, CON_LAYOUT = 124, CON_BUILD = 128, CON_STORE = 135, CON_RATKIT = 142, CON_PLAN = 144;   // ชีต Construction (ตัวเดียวกับ GO_LEAD)
+  const CON_ROW0 = 3, CON_CODE = 2, CON_PERMIT = 63, CON_O1ST = 97, CON_PRECON_START = 117, CON_PRECON_DONE = 120, CON_LAYOUT = 124, CON_BUILD = 128, CON_STORE = 135, CON_RATKIT = 142, CON_PLAN = 144, CON_UTDOC = 16, CON_METER = 28, CON_SK = 34, CON_DWGOV = 66;   // ชีต Construction (ตัวเดียวกับ GO_LEAD)
   const AGENCIES = ["กรมทางหลวง", "ทางหลวงชนบท", "กรมชลประทาน", "ท้องถิ่น", "อื่น ๆ"];
   const ROAD_SLOW = { "กรมทางหลวง": 1, "ทางหลวงชนบท": 1, "กรมชลประทาน": 1 };   // f_road (+30) · จี 4+8 ธ.ค.
   const NO_SLOW = { open: 1, setup: 1 };
@@ -6414,6 +6414,9 @@ setTimeout(applyBoard,300);
     ix.prov = CE.provMap(tabs);
     ix.prm = CE.prmMap(tabs, (D.ov || {}).prm);   // ชื่อ ผรม. ชุดเดียวทั้งแอป (Construction col 8 + ที่ปักในแอป PRM:)
     ix.sign2 = L.sign2 || {};
+    ix.docs = {}; (tabs.tj || []).forEach(r => { const c = String(r[0] || "").trim(); if (c && r[9]) ix.docs[c] = r[9]; });   // แท็บ Legal J (มีช่อง · 23 ธ.ค. 69 ยังไม่มีใครกรอก)
+    ix.stepx = {};   // วันของขั้นจากแท็บอื่นในถัง (SD Tracking น้ำ-ไฟ · SD ภ.พ.09 · วันที่ใส่ชื่อ ผรม.) — tabs.stepx = [รหัส, ขั้น, วัน] · server เก่าไม่ส่ง = ว่าง
+    (tabs.stepx || []).forEach(r => { const c = String(r[0] || "").trim(); if (c && r[1] && r[2]) (ix.stepx[c] = ix.stepx[c] || {})[r[1]] = r[2]; });
     D._ix = ix; return ix;
   }
 
@@ -6423,26 +6426,31 @@ setTimeout(applyBoard,300);
     const off = iso => PakCalc.diffIso(todayIso, iso);
     const past = raw => { const d = CE.goPinIso(raw); return d && d >= "2000-01-01" && d <= todayIso ? d : ""; };   // วันหลอก 1899/1900 จากชีต = ว่าง
     const put = (m, id, raw, from) => { const d = past(raw); if (d) { m[id] = off(d); if (from) src[id] = from; } return d; };   // from = ช่องในถังที่วันนี้มาจาก (โชว์ใน "ดูที่มา")
-    const sla = ix.sla[code] || [], reg = ix.reg[code] || [], con = ix.con[code] || [];
+    const sla = ix.sla[code] || [], reg = ix.reg[code] || [], con = ix.con[code] || [], sx = ix.stepx[code] || {};
     // กติกา 23 ธ.ค. 69 (จี "ข้อมูลทุกอย่างควรไปเอาจาก Gtank หรือ APP อื่น ไม่ใช่เดา"): ขั้นไหนมีช่องในถัง = อ่านวันจากช่องนั้น · ช่องว่าง = ยังไม่เสร็จ/ไม่มีข้อมูล ไม่ยืมวันของขั้นอื่น
     put(done, "van", sla[SLA_VAN], "SLA · วันที่ผู้บริหารพิจารณาทำเล");
     put(done, "n4", sla[SLA_N4], "SLA · กรอก น.4");
     if (!put(done, "surv", sla[SLA_LEVEL], "SLA · วัดค่าระดับ")) put(start, "surv", sla[SLA_SURV], "SLA · รังวัดพื้นที่ (ยังไม่มีวันวัดระดับ)");   // ขั้น surv = รังวัด + วัดระดับ → รังวัดแล้วแต่ยังไม่วัดระดับ = กำลังทำ
     put(done, "survres", sla[SLA_SURVRES], "SLA · วันที่ส่งผลรังวัด");
     if (!put(done, "sign", sla[SLA_SIGN], "SLA · วันเซ็นสัญญาจริง")) put(done, "sign", ix.sign2[code] || "", "Site Nego · วันเซ็น");
-    if (ix.prm[code] && done.sign != null) { done.ctr = done.sign; nodate.ctr = true; src.ctr = "มีชื่อผู้รับเหมาในถัง แต่ไม่มีวันที่ปัก"; }
+    put(done, "docs", ix.docs[code], "Legal · วันที่เจรจารับเอกสารจากสรรหา");
+    put(done, "sk", con[CON_SK], "Construction · วันส่งผังสังเขป");
+    if (ix.prm[code] && put(done, "ctr", sx.ctr, "แอป · วันที่ใส่ชื่อผู้รับเหมา (แก้ล่าสุด)")) { /* วันจริงจากแอป */ }
+    else if (ix.prm[code] && done.sign != null) { done.ctr = done.sign; nodate.ctr = true; src.ctr = "มีชื่อผู้รับเหมาในถัง แต่ไม่มีวันที่ปัก"; }
     if (!put(done, "plan", con[CON_PLAN], "Construction · วันที่ทำผังอนุมัติเสร็จ")) put(done, "plan", sla[SLA_PLANIN], "SLA · เข้าผังอนุมัติ");
     put(done, "lc", sla[SLA_PLANOK], "SLA · อนุมัติผัง");
-    const pmt = put(done, "a1d", con[CON_PERMIT], "Construction · วันส่งแบบขออนุญาตให้ทีมทะเบียน"), rk = past(con[CON_RATKIT]);
-    if (pmt && rk && !past(ix.o1.sub[code])) put(start, "a1prep", rk > pmt ? rk : pmt, "Construction · ส่งเอกสาร น.2 น.4 ให้รัฐกิจ");   // เริ่มเตรียมเอกสารยื่นได้เมื่อได้ครบทั้งแบบและ น.2/น.4
+    const pmt = put(done, "a1d", con[CON_PERMIT], "Construction · วันส่งแบบขออนุญาตให้ทีมทะเบียน"), rk = past(con[CON_RATKIT]), dw = past(con[CON_DWGOV]) || pmt;   // แบบถึงมือรัฐกิจ = ช่องของรัฐกิจก่อน ถ้าว่างใช้วันส่งให้ทีมทะเบียน
+    if (dw && rk && !past(ix.o1.sub[code])) put(start, "a1prep", rk > dw ? rk : dw, "Construction · ส่งเอกสาร น.2 น.4 ให้รัฐกิจ");   // เริ่มเตรียมเอกสารยื่นได้เมื่อได้ครบทั้งแบบและ น.2/น.4
     const yd = put(done, "yun", ix.o1.sub[code] || "", "SLA · ยื่น อ.1");
     if (!put(done, "a1", ix.o1.gotDate[code] || "", "SLA · ได้ อ.1") && !put(done, "a1", ix.wai[code] || "", "SLA · วันที่อนุโลม อ.1") && yd) put(start, "a1", yd, "SLA · ยื่น อ.1 (ยังไม่มีวันได้)");   // นับ 45 วันจากวันยื่นจริง
     if (done.a1 == null && /^ได้/.test(String(con[CON_O1ST] || "").trim())) unknown.push({ key: "a1", what: "ชีต Construction ขึ้น \"" + String(con[CON_O1ST]).trim() + "\" แต่ไม่มีวันที่ในถัง", who: "รัฐกิจ" });   // สองช่องในถังขัดกัน = ฟ้อง ไม่เลือกให้
     put(done, "hand", ix.ho[code] || "", "SLA · วันส่งมอบพื้นที่");
-    put(done, "utdoc", reg[REG.utdoc], "งานทะเบียน · เตรียมเอกสารน้ำ-ไฟชั่วคราว");
+    const cu = past(con[CON_UTDOC]), su = past(sx.utdoc);
+    if (!put(done, "utdoc", reg[REG.utdoc], "งานทะเบียน · เตรียมเอกสารน้ำ-ไฟชั่วคราว") && !put(done, "utdoc", sx.utdoc, "SD Tracking · วันที่ส่งเอกสารประปา-ไฟฟ้าชั่วคราว" + (cu && cu !== su ? " (ชีต Construction ลงไว้ " + cu + ")" : "")))
+      put(done, "utdoc", con[CON_UTDOC], "Construction · วันที่ส่งเอกสารขอใช้น้ำ-ไฟให้ผู้รับเหมา");
     if (!put(done, "uttmp", reg[REG.uttmp], "งานทะเบียน · ได้น้ำ-ไฟชั่วคราว")) put(start, "uttmp", reg[REG.utreq], "งานทะเบียน · ยื่นน้ำ-ไฟชั่วคราว");
-    put(done, "wperm", reg[REG.wperm], "งานทะเบียน · ได้น้ำถาวร"); put(done, "eperm", reg[REG.eperm], "งานทะเบียน · ได้ไฟถาวร");
-    if (!put(done, "hreg", reg[REG.hreg], "งานทะเบียน · ได้ทะเบียนบ้าน")) put(start, "hreg", reg[REG.hreq], "งานทะเบียน · ยื่นทะเบียนบ้าน");
+    put(done, "wperm", reg[REG.wperm], "งานทะเบียน · ได้น้ำถาวร"); if (!put(done, "eperm", reg[REG.eperm], "งานทะเบียน · ได้ไฟถาวร") && !put(done, "eperm", con[CON_METER], "Construction · วันที่ติดมิเตอร์และจ่ายไฟจริง")) put(start, "eperm", sx.epermS, "SD Tracking · วันที่ส่งเอกสารไฟฟ้า (ยังไม่มีวันจ่ายไฟ)");
+    if (!put(done, "hreg", reg[REG.hreg], "งานทะเบียน · ได้ทะเบียนบ้าน") && !put(done, "hreg", sx.hreg, "SD ภ.พ.09 · วันที่ได้ทะเบียนบ้าน") && !put(done, "hreg", sla[SLA_HREG], "SLA · รับทะเบียนบ้าน")) put(start, "hreg", reg[REG.hreq], "งานทะเบียน · ยื่นทะเบียนบ้าน");
     // ใบอนุญาตร้าน + ภาษี: ครบทุกใบที่ต้องมี = เสร็จวันใบสุดท้าย · ยื่นแล้วบางใบ = กำลังทำ · ว่างหมด = ไม่มีข้อมูล (ดู regMiss)
     const no = i => String(reg[i] == null ? "" : reg[i]).trim() === "-", lic = REG_LIC.filter(c => !no(c[0]) && !no(c[1])), got = lic.map(c => past(reg[c[1]])), sent = lic.map(c => past(reg[c[0]])).filter(Boolean).sort();
     if (reg.length && got.length && got.every(Boolean)) put(done, "lic", got.slice().sort().pop(), "งานทะเบียน · ได้ใบอนุญาต/ภาษีครบ");
@@ -12849,7 +12857,7 @@ render();
   var sec = document.getElementById("tab-grandopen");
   if (!sec || !window.PakSite || !window.PakCalc || !window.PAK_MODEL || !window.GoCheckTab || !window.GoCheck) { console.warn("[pks] ไม่มีโมดูลที่ต้องใช้ — ข้ามมุมมองปักรายสาขา"); return; }
   var M = window.PAK_MODEL, PC = window.PakCalc, PS = window.PakSite, P = PC.create(M), S = P.step, TARGET = M.targetDefault;
-  var COL = { lic: 1, van: 1, n4: 1, surv: 1, survres: 1, sign: 1, ctr: 1, plan: 1, lc: 1, a1d: 1, yun: 1, a1: 1, hand: 1, utdoc: 1, uttmp: 1, wperm: 1, eperm: 1, hreg: 1, clr: 1, build: 1, util: 1, roadok: 1 };   // ขั้นที่มีช่องวันในถัง/ในแอป — ช่องว่าง = "ไม่มีวันในถัง" · ขั้นอื่นไม่มีช่องให้กรอกเลย
+  var COL = { docs: 1, sk: 1, a1prep: 1, lic: 1, van: 1, n4: 1, surv: 1, survres: 1, sign: 1, ctr: 1, plan: 1, lc: 1, a1d: 1, yun: 1, a1: 1, hand: 1, utdoc: 1, uttmp: 1, wperm: 1, eperm: 1, hreg: 1, clr: 1, build: 1, util: 1, roadok: 1 };   // ขั้นที่มีช่องวันในถัง/ในแอป — ช่องว่าง = "ไม่มีวันในถัง" · ขั้นอื่นไม่มีช่องให้กรอกเลย
   var TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."], WD = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
   var TRY = {}, LIST = [], cur = "", flt = "left", tm = "left", on = false, sr = null, VIEW = null, T0 = "";
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -12891,6 +12899,7 @@ render();
     var isU = function (i) { return !!U[i] && R[i].act == null && !R[i].started && (R[i].skip || !R[i].on) && !t.touch[i] && !(i === "util" && "f_util" in t.f); };
     var isDone = function (i) { return R[i].act != null && R[i].act <= 0; };
     var nod = function (i) { return !P.anc.open[i] && i !== "open" && R[i].on && R[i].act == null && !R[i].started && !(pR && pR[i].ef >= 0); };   // ขั้นที่ไม่ดันวันเปิดและไม่มีวันในระบบ — ไม่ฟ้องว่าเลยแผน
+    var noLv = function (i) { return i === "surv" && R.surv.started && R.surv.act == null && isDone("survres"); };   // ส่งผลรังวัดแล้ว แต่ช่องวัดระดับในถังว่าง — ไม่ใช่ "กำลังทำ เลยแผน"
     var i1 = [["sign", "เซ็นสัญญา"], ["lc", "ผังอนุมัติ"], ["yun", "ยื่น อ.1"], ["a1", "ได้ อ.1"]];
     // 23 ธ.ค. 69 (จี "ไม่ใช่เดา"): โชว์วันจากถังเท่านั้น · ไม่มีวัน = บอกว่าไม่มี ไม่ขึ้น "ผ่านแล้ว"
     var card = function (i) {
@@ -12940,16 +12949,18 @@ render();
       if (unk) { txt = "ยังไม่มีข้อมูล"; c = "unk"; } else if (offr) txt = "ไม่ต้องทำ"; else if (nd2) txt = "ไม่มีวันในระบบ";
       else if (dn && r.nodate) txt = i === "ctr" && !r.implied ? "มี ผรม. แล้ว ไม่มีวันปัก" : COL[i] ? "ไม่มีวันในถัง" : "ถังไม่มีช่องนี้";
       else if (dn) { d = p ? r.act - p.ef : 0; txt = !p ? "เสร็จ" : d > 0 ? "เสร็จ ช้า " + d + " วัน" : d < 0 ? "เสร็จ เร็ว " + -d + " วัน" : "เสร็จ ตรงแผน"; c = d > 0 ? "" : "ok"; }
+      else if (noLv(i)) { txt = "รังวัดแล้ว ไม่มีวันวัดระดับ"; c = "unk"; }
+      else if (!r.du && (i === "wperm" || i === "eperm")) { txt = r.started ? "ส่งเอกสารแล้ว รอไฟ" : "ยังไม่มีวันในถัง"; c = r.started ? "due" : ""; }   // 2 ขั้นนี้โมเดลยังไม่มีจำนวนวัน → เทียบแผนไม่ได้
       else if (r.started) { txt = p && p.ef < 0 ? "กำลังทำ เลยแผน " + -p.ef + " วัน" : "กำลังทำ"; c = p && p.ef < 0 ? "late" : "due"; }
       else if (p && p.ef < 0) { txt = "เลยแผน " + -p.ef + " วัน"; c = "late"; } else if (p ? p.es <= 0 : r.es <= 0) { txt = "ควรกำลังทำ"; c = "due"; } else txt = "รอ";
-      var live = !offr && !unk && !nd2 && !(dn && r.nodate), act = fc.input.done[i], v = act != null && !r.nodate ? iso(act) : "", fe = i === "open" ? fc.open : r.ef, bar = "", col = "background:var(--l-" + x.team + ")";
+      var live = !offr && !unk && !nd2 && !noLv(i) && !(dn && r.nodate), act = fc.input.done[i], v = act != null && !r.nodate ? iso(act) : "", fe = i === "open" ? fc.open : r.ef, bar = "", col = "background:var(--l-" + x.team + ")";
       if (live && (dn || r.es < 0)) bar += '<div class="f" style="left:' + X(r.es) + "%;width:" + Math.max(.4, X(Math.min(fe, 0)) - X(r.es)) + "%;" + col + '"></div>';
       if (live && !dn && fe >= 0) bar += '<div class="f fut" style="left:' + X(Math.max(0, r.es)) + "%;width:" + Math.max(.6, X(fe) - X(Math.max(0, r.es))) + "%;" + col + '"></div>';
       if (p && p.on && !offr && p.ef >= lo) bar = '<div class="p" style="left:' + X(p.es) + "%;width:" + Math.max(.6, X(p.ef) - X(p.es)) + '%"></div>' + bar;
       return '<tr class="' + (offr ? "off" : "") + (r.crit ? " cr" : "") + '"><td class="nm2">' + esc(x.name) + '<span class="src">' + ((s.src || {})[i] && !(i in t.touch) ? "<b>ข้อมูลจาก " + esc(s.src[i]) + "</b> · " : "") + "โมเดล: " + esc(x.src) + '</span></td><td><span class="lane"><i style="' + col + '"></i>' + lane(x.team) + '</span></td><td class="d">' +
         (p && p.on && !offr ? (p.du ? dN(p.es, false) + " – " : "") + dN(i === "open" ? pl.open : p.ef, false) + ' <span class="note">' + p.du + " วัน</span>" : "—") + "</td><td>" +
         (offr || i === "open" || i === "van" ? (v ? '<span class="d">' + dN(act) + "</span>" : "") : '<input type="date" class="' + (v ? "" : "empty") + '" data-d="' + i + '" value="' + v + '" aria-label="ลองวันเสร็จจริง ' + esc(x.name) + '">' + (i in t.touch ? '<span class="tag try">ลอง</span>' : "")) + '</td><td class="d">' +
-        (nd2 ? '<span class="note">ไม่กระทบวันเปิด</span>' : offr || unk || dn ? "" : "<b>" + dN(fe) + "</b>") + '</td><td><span class="st ' + c + '">' + txt + '</span></td><td><div class="g">' + bar + '<div class="v" style="left:' + X(0) + '%"></div>' + (pin != null && pin >= lo ? '<div class="v pin" style="left:' + X(pin) + '%"></div>' : "") + "</div></td></tr>";
+        (nd2 ? '<span class="note">ไม่กระทบวันเปิด</span>' : offr || unk || dn || noLv(i) ? "" : "<b>" + dN(fe) + "</b>") + '</td><td><span class="st ' + c + '">' + txt + '</span></td><td><div class="g">' + bar + '<div class="v" style="left:' + X(0) + '%"></div>' + (pin != null && pin >= lo ? '<div class="v pin" style="left:' + X(pin) + '%"></div>' : "") + "</div></td></tr>";
     }).join("") || '<tr><td colspan="7" class="note">ไม่มีขั้นในมุมมองนี้</td></tr>';
     Array.prototype.forEach.call(sr.querySelectorAll("#flt button"), function (b) { b.classList.toggle("on", b.getAttribute("data-v") === flt); });
     $("reset").disabled = !ed; $("s").placeholder = s.code + " · " + s.name; VIEW = { s: s, t: t, fc: fc, pl: pl, rows: rows };
