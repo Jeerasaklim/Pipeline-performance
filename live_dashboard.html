@@ -1501,7 +1501,7 @@ tr.go-nd-hide{display:none!important}
       <div id="go-editor" class="go-editor"></div>
     </section>
     <section id="tab-sitemgmt" class="tab-panel">
-      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=133901" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
+      <iframe id="sm-frame" data-src="CJX_Map_Prototype.html?_=141111" style="width:100%;height:1500px;border:0;border-radius:12px;background:#fff;display:block"></iframe>
     </section>
 </main>
 
@@ -14367,7 +14367,7 @@ function planCalc_(SITES, RECS) {
   function prmTop(el, put) {
     var b = el("button", { type: "button", className: PRM.on ? "btn" : "btn main", textContent: PRM.on ? "ปิดไม่ให้ ผรม. เข้าดู" : "เปิดให้ ผรม. เข้าดู" }), m = el("span", { className: "mut" });
     b.addEventListener("click", function () {
-      if (!confirm(PRM.on ? "ปิดไม่ให้ ผรม. ทุกเจ้าเข้าดูแผน? (ลิงก์ยังอยู่ เปิดใหม่ได้)" : "เปิดให้ ผรม. เข้าดูแผนด้วยลิงก์ + รหัสทางอีเมล?\nควรเปิดหลังได้อนุมัติให้คนนอกเข้าดู (นโยบาย §10.3)")) return;
+      if (!confirm(PRM.on ? "ปิดไม่ให้ ผรม. ทุกเจ้าเข้าดูแผน? (ลิงก์ยังอยู่ เปิดใหม่ได้)" : "เปิดให้ ผรม. ทุกเจ้าเข้าดูแผนด้วยลิงก์?\nไม่มีรหัส — ใครได้ลิงก์ก็เปิดดูได้ (เห็นเฉพาะไซต์ของเจ้านั้น · ดูอย่างเดียว)")) return;
       b.disabled = true; m.textContent = "กำลังบันทึก…";
       pmPost({ action: "prmSwitch", on: !PRM.on }).then(function (j) { PRM.on = !!j.on; return get("prmLinks"); }).then(function (j) { put(prmOut(j)); }, function (e) { m.textContent = "⚠️ " + String((e && e.message) || e); b.disabled = false; });
     });
